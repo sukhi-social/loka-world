@@ -1,0 +1,458 @@
+#lang rhombus/and_meta
+// tools.mjs から作った(gen_tools.py)。手で書き換えない。
+// 呼びかた: family.verb(~name: 値) / ファミリーのない道具は name(~name: 値)
+import: "levels.rhm" open
+export:
+  sukhi zulip team task focus pomodoro diary job watch web clock status mac
+  karadani_kiku loka_tools move_to_shared_drive reset_context run_mruby_shell run_rhombus skill_loka_pace submit_ticket upload_files
+
+namespace sukhi:
+  export: inbox inbox_done account_note ack clear_notifications delete_post follow follow_request interact manage_list moderate poll_vote post react reply report say tidy update_profile collection conversations lists people poll posts_of profile read_home read_mentions read_notifications relationships search status thread timeline unread_count
+  // sukhi_inbox
+  expr.macro 'inbox($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_inbox", "read", #true, self)
+    'host_call("sukhi", "inbox", "sukhi_inbox", "read", $arg, ...)'
+  // sukhi_inbox_done
+  expr.macro 'inbox_done($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_inbox_done", "write", #true, self)
+    'host_call("sukhi", "inbox_done", "sukhi_inbox_done", "write", $arg, ...)'
+  // sukhi_account_note
+  expr.macro 'account_note($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_account_note", "publish", #true, self)
+    'host_call("sukhi", "account_note", "sukhi_account_note", "publish", $arg, ...)'
+  // sukhi_ack
+  expr.macro 'ack($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_ack", "publish", #true, self)
+    'host_call("sukhi", "ack", "sukhi_ack", "publish", $arg, ...)'
+  // sukhi_clear_notifications
+  expr.macro 'clear_notifications($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_clear_notifications", "publish", #true, self)
+    'host_call("sukhi", "clear_notifications", "sukhi_clear_notifications", "publish", $arg, ...)'
+  // sukhi_delete_post
+  expr.macro 'delete_post($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_delete_post", "publish", #true, self)
+    'host_call("sukhi", "delete_post", "sukhi_delete_post", "publish", $arg, ...)'
+  // sukhi_follow
+  expr.macro 'follow($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_follow", "publish", #true, self)
+    'host_call("sukhi", "follow", "sukhi_follow", "publish", $arg, ...)'
+  // sukhi_follow_request
+  expr.macro 'follow_request($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_follow_request", "publish", #true, self)
+    'host_call("sukhi", "follow_request", "sukhi_follow_request", "publish", $arg, ...)'
+  // sukhi_interact
+  expr.macro 'interact($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_interact", "publish", #true, self)
+    'host_call("sukhi", "interact", "sukhi_interact", "publish", $arg, ...)'
+  // sukhi_manage_list
+  expr.macro 'manage_list($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_manage_list", "publish", #true, self)
+    'host_call("sukhi", "manage_list", "sukhi_manage_list", "publish", $arg, ...)'
+  // sukhi_moderate
+  expr.macro 'moderate($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_moderate", "publish", #true, self)
+    'host_call("sukhi", "moderate", "sukhi_moderate", "publish", $arg, ...)'
+  // sukhi_poll_vote
+  expr.macro 'poll_vote($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_poll_vote", "publish", #true, self)
+    'host_call("sukhi", "poll_vote", "sukhi_poll_vote", "publish", $arg, ...)'
+  // sukhi_post
+  expr.macro 'post($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_post", "publish", #true, self)
+    'host_call("sukhi", "post", "sukhi_post", "publish", $arg, ...)'
+  // sukhi_react
+  expr.macro 'react($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_react", "publish", #true, self)
+    'host_call("sukhi", "react", "sukhi_react", "publish", $arg, ...)'
+  // sukhi_reply
+  expr.macro 'reply($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_reply", "publish", #true, self)
+    'host_call("sukhi", "reply", "sukhi_reply", "publish", $arg, ...)'
+  // sukhi_report
+  expr.macro 'report($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_report", "publish", #true, self)
+    'host_call("sukhi", "report", "sukhi_report", "publish", $arg, ...)'
+  // sukhi_say
+  expr.macro 'say($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_say", "publish", #true, self)
+    'host_call("sukhi", "say", "sukhi_say", "publish", $arg, ...)'
+  // sukhi_tidy
+  expr.macro 'tidy($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_tidy", "publish", #true, self)
+    'host_call("sukhi", "tidy", "sukhi_tidy", "publish", $arg, ...)'
+  // sukhi_update_profile
+  expr.macro 'update_profile($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_update_profile", "publish", #true, self)
+    'host_call("sukhi", "update_profile", "sukhi_update_profile", "publish", $arg, ...)'
+  // sukhi_collection
+  expr.macro 'collection($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_collection", "world", #true, self)
+    'host_call("sukhi", "collection", "sukhi_collection", "world", $arg, ...)'
+  // sukhi_conversations
+  expr.macro 'conversations($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_conversations", "world", #true, self)
+    'host_call("sukhi", "conversations", "sukhi_conversations", "world", $arg, ...)'
+  // sukhi_lists
+  expr.macro 'lists($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_lists", "world", #true, self)
+    'host_call("sukhi", "lists", "sukhi_lists", "world", $arg, ...)'
+  // sukhi_people
+  expr.macro 'people($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_people", "world", #true, self)
+    'host_call("sukhi", "people", "sukhi_people", "world", $arg, ...)'
+  // sukhi_poll
+  expr.macro 'poll($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_poll", "world", #true, self)
+    'host_call("sukhi", "poll", "sukhi_poll", "world", $arg, ...)'
+  // sukhi_posts_of
+  expr.macro 'posts_of($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_posts_of", "world", #true, self)
+    'host_call("sukhi", "posts_of", "sukhi_posts_of", "world", $arg, ...)'
+  // sukhi_profile
+  expr.macro 'profile($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_profile", "world", #true, self)
+    'host_call("sukhi", "profile", "sukhi_profile", "world", $arg, ...)'
+  // sukhi_read_home
+  expr.macro 'read_home($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_read_home", "world", #true, self)
+    'host_call("sukhi", "read_home", "sukhi_read_home", "world", $arg, ...)'
+  // sukhi_read_mentions
+  expr.macro 'read_mentions($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_read_mentions", "world", #true, self)
+    'host_call("sukhi", "read_mentions", "sukhi_read_mentions", "world", $arg, ...)'
+  // sukhi_read_notifications
+  expr.macro 'read_notifications($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_read_notifications", "world", #false, self)
+    'host_call("sukhi", "read_notifications", "sukhi_read_notifications", "world", $arg, ...)'
+  // sukhi_relationships
+  expr.macro 'relationships($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_relationships", "world", #true, self)
+    'host_call("sukhi", "relationships", "sukhi_relationships", "world", $arg, ...)'
+  // sukhi_search
+  expr.macro 'search($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_search", "world", #true, self)
+    'host_call("sukhi", "search", "sukhi_search", "world", $arg, ...)'
+  // sukhi_status
+  expr.macro 'status($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_status", "world", #true, self)
+    'host_call("sukhi", "status", "sukhi_status", "world", $arg, ...)'
+  // sukhi_thread
+  expr.macro 'thread($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_thread", "world", #true, self)
+    'host_call("sukhi", "thread", "sukhi_thread", "world", $arg, ...)'
+  // sukhi_timeline
+  expr.macro 'timeline($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_timeline", "world", #true, self)
+    'host_call("sukhi", "timeline", "sukhi_timeline", "world", $arg, ...)'
+  // sukhi_unread_count
+  expr.macro 'unread_count($arg, ...)':
+    ~op_stx: self
+    tool_check("sukhi_unread_count", "world", #true, self)
+    'host_call("sukhi", "unread_count", "sukhi_unread_count", "world", $arg, ...)'
+
+namespace zulip:
+  export: say read
+  // zulip_say
+  expr.macro 'say($arg, ...)':
+    ~op_stx: self
+    tool_check("zulip_say", "publish", #true, self)
+    'host_call("zulip", "say", "zulip_say", "publish", $arg, ...)'
+  // zulip_read
+  expr.macro 'read($arg, ...)':
+    ~op_stx: self
+    tool_check("zulip_read", "world", #true, self)
+    'host_call("zulip", "read", "zulip_read", "world", $arg, ...)'
+
+namespace team:
+  export: files list members read add_member create remove_member share
+  // team_files
+  expr.macro 'files($arg, ...)':
+    ~op_stx: self
+    tool_check("team_files", "read", #true, self)
+    'host_call("team", "files", "team_files", "read", $arg, ...)'
+  // team_list
+  expr.macro 'list($arg, ...)':
+    ~op_stx: self
+    tool_check("team_list", "read", #true, self)
+    'host_call("team", "list", "team_list", "read", $arg, ...)'
+  // team_members
+  expr.macro 'members($arg, ...)':
+    ~op_stx: self
+    tool_check("team_members", "read", #true, self)
+    'host_call("team", "members", "team_members", "read", $arg, ...)'
+  // team_read
+  expr.macro 'read($arg, ...)':
+    ~op_stx: self
+    tool_check("team_read", "read", #true, self)
+    'host_call("team", "read", "team_read", "read", $arg, ...)'
+  // team_add_member
+  expr.macro 'add_member($arg, ...)':
+    ~op_stx: self
+    tool_check("team_add_member", "write", #true, self)
+    'host_call("team", "add_member", "team_add_member", "write", $arg, ...)'
+  // team_create
+  expr.macro 'create($arg, ...)':
+    ~op_stx: self
+    tool_check("team_create", "write", #true, self)
+    'host_call("team", "create", "team_create", "write", $arg, ...)'
+  // team_remove_member
+  expr.macro 'remove_member($arg, ...)':
+    ~op_stx: self
+    tool_check("team_remove_member", "write", #true, self)
+    'host_call("team", "remove_member", "team_remove_member", "write", $arg, ...)'
+  // team_share
+  expr.macro 'share($arg, ...)':
+    ~op_stx: self
+    tool_check("team_share", "publish", #true, self)
+    'host_call("team", "share", "team_share", "publish", $arg, ...)'
+
+namespace task:
+  export: list add complete
+  // task_list
+  expr.macro 'list($arg, ...)':
+    ~op_stx: self
+    tool_check("task_list", "read", #true, self)
+    'host_call("task", "list", "task_list", "read", $arg, ...)'
+  // task_add
+  expr.macro 'add($arg, ...)':
+    ~op_stx: self
+    tool_check("task_add", "write", #true, self)
+    'host_call("task", "add", "task_add", "write", $arg, ...)'
+  // task_complete
+  expr.macro 'complete($arg, ...)':
+    ~op_stx: self
+    tool_check("task_complete", "write", #true, self)
+    'host_call("task", "complete", "task_complete", "write", $arg, ...)'
+
+namespace focus:
+  export: status end start work_mode
+  // focus_status
+  expr.macro 'status($arg, ...)':
+    ~op_stx: self
+    tool_check("focus_status", "read", #true, self)
+    'host_call("focus", "status", "focus_status", "read", $arg, ...)'
+  // focus_end
+  expr.macro 'end($arg, ...)':
+    ~op_stx: self
+    tool_check("focus_end", "write", #true, self)
+    'host_call("focus", "end", "focus_end", "write", $arg, ...)'
+  // focus_start
+  expr.macro 'start($arg, ...)':
+    ~op_stx: self
+    tool_check("focus_start", "write", #true, self)
+    'host_call("focus", "start", "focus_start", "write", $arg, ...)'
+  // focus_work_mode
+  expr.macro 'work_mode($arg, ...)':
+    ~op_stx: self
+    tool_check("focus_work_mode", "write", #true, self)
+    'host_call("focus", "work_mode", "focus_work_mode", "write", $arg, ...)'
+
+namespace pomodoro:
+  export: get start stop
+  // pomodoro_get
+  expr.macro 'get($arg, ...)':
+    ~op_stx: self
+    tool_check("pomodoro_get", "read", #true, self)
+    'host_call("pomodoro", "get", "pomodoro_get", "read", $arg, ...)'
+  // pomodoro_start
+  expr.macro 'start($arg, ...)':
+    ~op_stx: self
+    tool_check("pomodoro_start", "write", #true, self)
+    'host_call("pomodoro", "start", "pomodoro_start", "write", $arg, ...)'
+  // pomodoro_stop
+  expr.macro 'stop($arg, ...)':
+    ~op_stx: self
+    tool_check("pomodoro_stop", "write", #true, self)
+    'host_call("pomodoro", "stop", "pomodoro_stop", "write", $arg, ...)'
+
+namespace diary:
+  export: list read write
+  // diary_list
+  expr.macro 'list($arg, ...)':
+    ~op_stx: self
+    tool_check("diary_list", "read", #false, self)
+    'host_call("diary", "list", "diary_list", "read", $arg, ...)'
+  // diary_read
+  expr.macro 'read($arg, ...)':
+    ~op_stx: self
+    tool_check("diary_read", "read", #false, self)
+    'host_call("diary", "read", "diary_read", "read", $arg, ...)'
+  // diary_write
+  expr.macro 'write($arg, ...)':
+    ~op_stx: self
+    tool_check("diary_write", "write", #false, self)
+    'host_call("diary", "write", "diary_write", "write", $arg, ...)'
+
+namespace job:
+  export: status start stop
+  // job_status
+  expr.macro 'status($arg, ...)':
+    ~op_stx: self
+    tool_check("job_status", "read", #true, self)
+    'host_call("job", "status", "job_status", "read", $arg, ...)'
+  // job_start
+  expr.macro 'start($arg, ...)':
+    ~op_stx: self
+    tool_check("job_start", "run", #true, self)
+    'host_call("job", "start", "job_start", "run", $arg, ...)'
+  // job_stop
+  expr.macro 'stop($arg, ...)':
+    ~op_stx: self
+    tool_check("job_stop", "run", #true, self)
+    'host_call("job", "stop", "job_stop", "run", $arg, ...)'
+
+namespace watch:
+  export: list start stop take
+  // watch_list
+  expr.macro 'list($arg, ...)':
+    ~op_stx: self
+    tool_check("watch_list", "read", #false, self)
+    'host_call("watch", "list", "watch_list", "read", $arg, ...)'
+  // watch_start
+  expr.macro 'start($arg, ...)':
+    ~op_stx: self
+    tool_check("watch_start", "write", #false, self)
+    'host_call("watch", "start", "watch_start", "write", $arg, ...)'
+  // watch_stop
+  expr.macro 'stop($arg, ...)':
+    ~op_stx: self
+    tool_check("watch_stop", "write", #false, self)
+    'host_call("watch", "stop", "watch_stop", "write", $arg, ...)'
+  // watch_take
+  expr.macro 'take($arg, ...)':
+    ~op_stx: self
+    tool_check("watch_take", "write", #false, self)
+    'host_call("watch", "take", "watch_take", "write", $arg, ...)'
+
+namespace web:
+  export: fetch github_discussions github_issues
+  // web_fetch
+  expr.macro 'fetch($arg, ...)':
+    ~op_stx: self
+    tool_check("web_fetch", "world", #true, self)
+    'host_call("web", "fetch", "web_fetch", "world", $arg, ...)'
+  // web_github_discussions
+  expr.macro 'github_discussions($arg, ...)':
+    ~op_stx: self
+    tool_check("web_github_discussions", "world", #true, self)
+    'host_call("web", "github_discussions", "web_github_discussions", "world", $arg, ...)'
+  // web_github_issues
+  expr.macro 'github_issues($arg, ...)':
+    ~op_stx: self
+    tool_check("web_github_issues", "world", #true, self)
+    'host_call("web", "github_issues", "web_github_issues", "world", $arg, ...)'
+
+namespace clock:
+  export: now rhythm log
+  // clock_now
+  expr.macro 'now($arg, ...)':
+    ~op_stx: self
+    tool_check("clock_now", "read", #true, self)
+    'host_call("clock", "now", "clock_now", "read", $arg, ...)'
+  // clock_rhythm
+  expr.macro 'rhythm($arg, ...)':
+    ~op_stx: self
+    tool_check("clock_rhythm", "read", #true, self)
+    'host_call("clock", "rhythm", "clock_rhythm", "read", $arg, ...)'
+  // clock_log
+  expr.macro 'log($arg, ...)':
+    ~op_stx: self
+    tool_check("clock_log", "write", #true, self)
+    'host_call("clock", "log", "clock_log", "write", $arg, ...)'
+
+namespace status:
+  export: get set
+  // status_get
+  expr.macro 'get($arg, ...)':
+    ~op_stx: self
+    tool_check("status_get", "read", #true, self)
+    'host_call("status", "get", "status_get", "read", $arg, ...)'
+  // status_set
+  expr.macro 'set($arg, ...)':
+    ~op_stx: self
+    tool_check("status_set", "write", #true, self)
+    'host_call("status", "set", "status_set", "write", $arg, ...)'
+
+namespace mac:
+  export: status exec
+  // mac_status
+  expr.macro 'status($arg, ...)':
+    ~op_stx: self
+    tool_check("mac_status", "read", #true, self)
+    'host_call("mac", "status", "mac_status", "read", $arg, ...)'
+  // mac_exec
+  expr.macro 'exec($arg, ...)':
+    ~op_stx: self
+    tool_check("mac_exec", "mac", #true, self)
+    'host_call("mac", "exec", "mac_exec", "mac", $arg, ...)'
+
+expr.macro 'karadani_kiku($arg, ...)':
+  ~op_stx: self
+  tool_check("karadani_kiku", "world", #true, self)
+  'host_call(#false, #false, "karadani_kiku", "world", $arg, ...)'
+expr.macro 'loka_tools($arg, ...)':
+  ~op_stx: self
+  tool_check("loka_tools", "read", #true, self)
+  'host_call(#false, #false, "loka_tools", "read", $arg, ...)'
+expr.macro 'move_to_shared_drive($arg, ...)':
+  ~op_stx: self
+  tool_check("move_to_shared_drive", "publish", #true, self)
+  'host_call(#false, #false, "move_to_shared_drive", "publish", $arg, ...)'
+expr.macro 'reset_context($arg, ...)':
+  ~op_stx: self
+  tool_check("reset_context", "breathe", #true, self)
+  'host_call(#false, #false, "reset_context", "breathe", $arg, ...)'
+expr.macro 'run_mruby_shell($arg, ...)':
+  ~op_stx: self
+  tool_check("run_mruby_shell", "write", #false, self)
+  'host_call(#false, #false, "run_mruby_shell", "write", $arg, ...)'
+expr.macro 'run_rhombus($arg, ...)':
+  ~op_stx: self
+  tool_check("run_rhombus", "write", #true, self)
+  'host_call(#false, #false, "run_rhombus", "write", $arg, ...)'
+expr.macro 'skill_loka_pace($arg, ...)':
+  ~op_stx: self
+  tool_check("skill_loka_pace", "read", #true, self)
+  'host_call(#false, #false, "skill_loka_pace", "read", $arg, ...)'
+expr.macro 'submit_ticket($arg, ...)':
+  ~op_stx: self
+  tool_check("submit_ticket", "write", #true, self)
+  'host_call(#false, #false, "submit_ticket", "write", $arg, ...)'
+expr.macro 'upload_files($arg, ...)':
+  ~op_stx: self
+  tool_check("upload_files", "write", #false, self)
+  'host_call(#false, #false, "upload_files", "write", $arg, ...)'

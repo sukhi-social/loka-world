@@ -1,0 +1,55 @@
+#lang rhombus/and_meta
+// loka の段を、Rhombus の形で(rhombus_eval の本文が使う)。
+//   - 道具は family.verb(~name: 値) の形(tools.rhm。gen_tools.py が tools.mjs から作る)
+//   - 道具を呼ぶと、ホスト(殻)に一行で頼み、返事を Map / List / String で返す。失敗は例外
+//   - publish(L5)と mac(L7)は、走らせると下書き(Pending)を返すだけ。id・hash・dangers は表示だけで、値としては取り出せない
+//   - はい(yes)は、ここには無い。eval の一回だけが読み込む yes.rhm にある
+//   ほんとうの検査は、すべてホスト(段は tools.mjs、下書きは outgoing.mjs、はいは殻)。ここでの止めは、早く・はっきり断るためのもの。
+import:
+  meta: "rules.rhm" open
+  "rules.rhm" open
+  rhombus/json
+  file("hostio.rkt") as io
+export:
+  ctx host_call host_yes Pending
+  meta: tool_check
+
+syntax_parameter.bridge ctx:
+  "run"
+
+meta:
+  // 道具のマクロが、展開のときに呼ぶ。いまの文脈で置けなければ、そこを指してコンパイルを止める。
+  fun tool_check(op :: String, lv :: String, watchable :: Boolean, self):
+    let c = syntax_parameter_meta.lookup('ctx')
+    match refusal(c, op, lv, watchable)
+    | why :: String: syntax_meta.error(why, self)
+    | ~else: #void
+
+// ── 下書き ────────────────────────────────────────────
+class Pending(private id :: String, private hash :: String, private dangers :: List):
+  constructor (id :: String, hash :: String, dangers :: List): super(id, hash, dangers)
+  implements Printable
+  override describe(mode, recur):
+    "下書き(まだ出していない)\n  id: " ++ id ++ "\n  hash: " ++ hash
+      ++ "\n  dangers:" ++ String.append(& for List (d in dangers): "\n    " ++ d)
+      ++ "\n  よければ、次の rhombus_eval で yes(\"" ++ id ++ "\", ~hash: \"…\", ~ack: [\"…\", …]) と書き写す。"
+
+// ── ホストへ ──────────────────────────────────────────
+fun ask(msg :: Map) :: Map:
+  json.from_string(io.#{host-request}(json.to_string(msg)))
+
+fun answer(reply :: Map):
+  cond
+  | reply.has_key("error"): error(reply["error"])
+  | reply.has_key("pending"):
+      let p :: Map = reply["pending"]
+      Pending(p["id"], p["hash"], p["dangers"])
+  | ~else: reply.get("ok", #void)
+
+// family が #false なら、ファミリーのない道具(op の名前のまま呼ぶ)。lv はホストへの目安で、ホストは信じない。
+fun host_call(family, verb, op :: String, lv :: String, ~& kw):
+  let args = for Map ((k, v) in kw): values(to_string(k), v)
+  answer(ask({ "call": { "family": family || #'null, "verb": verb || #'null, "op": op, "level": lv, "args": args } }))
+
+fun host_yes(id :: String, hash :: String, ack :: List):
+  answer(ask({ "yes": { "id": id, "hash": hash, "ack": ack } }))

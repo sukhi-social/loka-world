@@ -13,10 +13,11 @@ import { STATE_DIR } from "./paths.mjs";
 
 const FILE = join(STATE_DIR, "settings.json");
 
-let store = null;
+// 毎回読みなおす。殻の裏では、書くのは窓口の画面(screens/、Racket)で、こちらは読むだけ。
+// 覚えて持つと、画面で変えた設定が、ここで古いままになる。
+let store = {};
 
 function load() {
-  if (store) return store;
   try {
     store = JSON.parse(readFileSync(FILE, "utf-8"));
   } catch {

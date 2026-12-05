@@ -264,6 +264,117 @@ module Hako
       end
     end
 
+    # Rhombus(試作)。mruby と同じく、選んだ範囲のコピーの上で走らせる。ちがうのは反映の門:
+    #   accept なし … 変更があっても反映しない。差分(diff)と hash を返す(下書き)。
+    #   accept あり … もう一度走らせ、できた変更の hash が accept と同じときだけ反映する。
+    # hash はランダムで、預かった下書きの中身(コード・範囲・元のファイル・できた変更)と結びつく。
+    #   中身から計算できないので、返事を読まないと accept できない。15 分以内、一度だけ。
+    # 危ない変更(消す・大きく縮む・共有に出る)があると、下書きに dangers を書く(表示だけ。値としては渡さない)。
+    #   そのときは accept に加えて、ack に dangers を一字一句そのまま書き写さないと反映しない。
+    #   承認する人の代わりにはならない。危ないことを、エージェント自身の手で、記録に残る形で言わせるための門。
+    # 変更のないコード(計算や読むだけ)は、一度で終わる。
+    RACKET = ENV.fetch("WORLD_RACKET", "/usr/local/racket/bin/racket")
+    RHOMBUS_RUNNER = ENV.fetch("WORLD_RHOMBUS_RUNNER", "/usr/local/lib/loka-rhombus/runner.rkt")
+
+    def run_rhombus(code, paths:, cwd: ".", accept: nil, ack: nil, timeout: nil)
+      code = code.to_s
+      raise Denied, "Rhombus code が空" if code.empty?
+      raise Denied, "Rhombus code が大きすぎる" if code.bytesize > MRUBY_MAX_CODE
+
+      scopes = Array(paths).map { |path| clean_relative_path(path) }.uniq
+      raise Denied, "paths が空" if scopes.empty?
+      raise Denied, "paths は8個まで" if scopes.length > 8
+      scopes.combination(2) do |a, b|
+        if a == b || a.start_with?("#{b}/") || b.start_with?("#{a}/")
+          raise Denied, "paths が重なっている: #{a} / #{b}"
+        end
+      end
+      scopes.each { |path| reject_symlink_path!(path) }
+
+      cwd = clean_relative_path(cwd, allow_dot: true)
+      timeout ||= @timeout
+      Dir.mktmpdir("hako-rhombus-") do |workspace|
+        workspace = File.realpath(workspace)
+        before = {}
+        before_dirs = []
+        limits = { bytes: 0, files: 0 }
+        with_mutation_lock do
+          scopes.each do |path|
+            source = resolve(path, allow_hidden: path == TRASH || path.start_with?("#{TRASH}/"))
+            copy_entry(source, path, File.join(workspace, path), before, before_dirs, limits)
+          end
+        end
+
+        raise Denied, "cwd がコピーされた部屋の中にない: #{cwd}" unless File.directory?(File.join(workspace, cwd))
+        FileUtils.mkdir_p(File.join(workspace, "tmp"))
+        result = execute_rhombus(code, workspace, cwd, timeout)
+        result[:changed] = []
+        result[:removed] = []
+        result[:removed_dirs] = []
+        unless result[:status] == 0 && !result[:timed_out]
+          log(:rhombus, paths: scopes, cwd: cwd, status: result[:status], phase: result[:phase], timed_out: result[:timed_out], committed: false)
+          return result
+        end
+
+        after = {}
+        after_dirs = []
+        limits = { bytes: 0, files: 0 }
+        scopes.each do |path|
+          collect_entry(File.join(workspace, path), path, after, after_dirs, limits)
+        end
+        changed = after.keys.select { |path| before[path] != after[path] }.sort
+        removed = (before.keys - after.keys).sort
+        removed_dirs = (before_dirs - after_dirs).sort_by { |path| -path.count("/") }
+        return result if changed.empty? && removed.empty? && removed_dirs.empty?
+
+        material = rhombus_draft_material(code, scopes, cwd, before, after, changed, removed, removed_dirs)
+        dangers = rhombus_dangers(before, after, changed, removed, removed_dirs)
+        acked = dangers.empty? || Array(ack) == dangers
+        held = accept && rhombus_pending_read(accept)
+        refused =
+          if accept.nil? then nil
+          elsif held.nil? then "accept の hash を預かっていない(期限の #{RHOMBUS_PENDING_MINUTES} 分を過ぎたか、もう使った)。新しい diff を読みなおす。"
+          elsif held["material"] != material then "accept の hash が、いま作った変更と合わない。元のファイルかコードが変わった。新しい diff を読みなおす。"
+          elsif !acked then "ack が dangers と合わない。dangers の各行を、そのまま書き写す。"
+          end
+        # 一度だけ: 預かりを消せたときだけ反映する(同じ hash で二度は通らない)。
+        if accept && refused.nil? && !rhombus_pending_take(accept)
+          refused = "accept の hash は、もう使った。新しい diff を読みなおす。"
+        end
+        if accept.nil? || refused
+          # 写し間違いだけなら、同じ下書き(同じ hash)のまま書き直せる。ほかは新しい下書き。
+          hash = held && held["material"] == material && !acked ? accept : rhombus_pending_put(material)
+          result[:draft] = {
+            hash: hash,
+            changed: changed,
+            removed: removed,
+            removed_dirs: removed_dirs,
+            diff: rhombus_diff(workspace, before, after, changed, removed),
+            note: "まだ反映していない。diff を読んで、よければ同じ code・paths・cwd に accept: hash をつけて呼びなおす(#{RHOMBUS_PENDING_MINUTES} 分以内、一度だけ)。",
+          }
+          unless dangers.empty?
+            result[:draft][:dangers] = dangers
+            result[:draft][:note] += " dangers があるので、ack に dangers の各行を、一字一句そのまま、同じ順で書き写す。"
+          end
+          result[:draft][:refused] = refused if refused
+          log(:rhombus, paths: scopes, cwd: cwd, status: result[:status], draft: hash, dangers: dangers, refused: refused, committed: false)
+          return result
+        end
+
+        begin
+          commit_mruby_changes(before, before_dirs, after, changed, removed, removed_dirs)
+        rescue Denied => e
+          log(:rhombus, paths: scopes, cwd: cwd, status: result[:status], committed: false, error: e.message)
+          raise
+        end
+        result[:changed] = changed
+        result[:removed] = removed
+        result[:removed_dirs] = removed_dirs
+        log(:rhombus, paths: scopes, cwd: cwd, status: result[:status], changed: changed, removed: removed, removed_dirs: removed_dirs, acked: dangers, committed: true)
+        result
+      end
+    end
+
 # --- 立てる(サーバを一つ、箱の中で、127.0.0.1:port で待たせる。止めるまで生きている)
 
     SERVE_FILE = "serve.json"
@@ -773,6 +884,167 @@ module Hako
       else
         raise Denied, "mruby sandbox は macOS / Linux だけ"
       end
+    end
+
+    # Rhombus を箱(mruby と同じ sandbox)の中で、一度だけ走らせる。本文は stdin へ。
+    # 走り手が tmp/.rhombus-meta.json に残した段(compile / run / done)と時間を、返事に足す。
+    def execute_rhombus(code, workspace, cwd, timeout)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      out = +""; err = +""; status = nil; timed_out = false
+      sandbox, process_cwd = mruby_sandbox(workspace, cwd)
+      env = {
+        "PATH" => "/usr/local/bin:/usr/bin:/bin",
+        "HOME" => workspace,
+        "TMPDIR" => File.join(workspace, "tmp"),
+        "PLT_USERHOME" => File.join(workspace, "tmp"),
+        "LANG" => "C.UTF-8",
+        "TERM" => "dumb",
+      }
+      spawn_options = {
+        chdir: process_cwd,
+        unsetenv_others: true,
+        pgroup: true,
+        rlimit_cpu: [timeout.ceil + 1, 2].max,
+        rlimit_fsize: @file_max,
+      }
+      # Racket CS は始めに広く仮想メモリを取るので、mruby の 128MiB では立ち上がらない。
+      spawn_options[:rlimit_as] = Integer(ENV.fetch("WORLD_RHOMBUS_AS_MB", "1024")) * 1024 * 1024 if RUBY_PLATFORM.include?("linux")
+      Open3.popen3(env, *sandbox, RACKET, RHOMBUS_RUNNER, **spawn_options) do |stdin, stdout, stderr, wait|
+        begin
+          stdin.write(code)
+        rescue Errno::EPIPE
+          nil
+        end
+        stdin.close
+        readers = { stdout => out, stderr => err }
+        deadline = started + timeout
+        until readers.empty?
+          left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          if left <= 0
+            timed_out = true
+            begin Process.kill("-TERM", wait.pid); rescue Errno::ESRCH; end
+            sleep 0.2
+            begin Process.kill("-KILL", wait.pid); rescue Errno::ESRCH; end
+            break
+          end
+          ready, = IO.select(readers.keys, nil, nil, left)
+          (ready || []).each do |io|
+            chunk = io.read_nonblock(4096, exception: false)
+            if chunk.nil? || chunk == :wait_readable
+              readers.delete(io) if chunk.nil?
+              next
+            end
+            readers[io] << chunk if readers[io].bytesize < @out_max * 2
+          end
+        end
+        status = wait.value
+      end
+      meta = begin
+        JSON.parse(File.read(File.join(workspace, "tmp", ".rhombus-meta.json")))
+      rescue Errno::ENOENT, JSON::ParserError
+        {}
+      end
+      {
+        status: status&.exitstatus,
+        signal: status&.termsig,
+        timed_out: timed_out,
+        phase: timed_out ? "timeout" : meta["phase"],
+        compile_ms: meta["compile_ms"],
+        run_ms: meta["run_ms"],
+        took: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(2),
+        out: truncate_output(out),
+        err: truncate_output(err),
+      }
+    rescue Errno::ENOENT => e
+      raise Denied, "Rhombus を起動できない: #{e.message}"
+    end
+
+    # 下書きの中身(コード・範囲・元のファイル・できた変更)。同じなら同じ値になる。hash そのものには使わない。
+    def rhombus_draft_material(code, scopes, cwd, before, after, changed, removed, removed_dirs)
+      digest = ->(content) { Digest::SHA256.hexdigest(content) }
+      material = {
+        code: code,
+        scopes: scopes,
+        cwd: cwd,
+        before: before.keys.sort.to_h { |path| [path, digest.(before[path])] },
+        changed: changed.to_h { |path| [path, digest.(after[path])] },
+        removed: removed,
+        removed_dirs: removed_dirs,
+      }
+      Digest::SHA256.hexdigest(JSON.generate(material))
+    end
+
+    # 預かり。hash はランダム(中身から計算できない)。返事を読まないと accept できない。
+    RHOMBUS_PENDING = "rhombus_pending"
+    RHOMBUS_PENDING_MINUTES = 15
+    RHOMBUS_HASH = /\A[0-9a-f]{16}\z/
+
+    def rhombus_pending_dir
+      File.join(@root, LOG, RHOMBUS_PENDING).tap { |dir| FileUtils.mkdir_p(dir) }
+    end
+
+    def rhombus_pending_put(material)
+      dir = rhombus_pending_dir
+      Dir.glob(File.join(dir, "*.json")).each do |f|
+        File.delete(f) if File.mtime(f) < Time.now - RHOMBUS_PENDING_MINUTES * 60
+      rescue Errno::ENOENT
+        nil
+      end
+      hash = SecureRandom.hex(8)
+      File.write(File.join(dir, "#{hash}.json"), JSON.generate({ material: material }))
+      hash
+    end
+
+    def rhombus_pending_read(hash)
+      return nil unless hash.is_a?(String) && hash.match?(RHOMBUS_HASH)
+      f = File.join(rhombus_pending_dir, "#{hash}.json")
+      return nil unless File.file?(f) && File.mtime(f) >= Time.now - RHOMBUS_PENDING_MINUTES * 60
+      JSON.parse(File.read(f))
+    rescue Errno::ENOENT, JSON::ParserError
+      nil
+    end
+
+    # 消せたら true。二つの呼び出しが同じ hash で来ても、通るのは一つだけ。
+    def rhombus_pending_take(hash)
+      return false unless hash.is_a?(String) && hash.match?(RHOMBUS_HASH)
+      File.delete(File.join(rhombus_pending_dir, "#{hash}.json"))
+      true
+    rescue Errno::ENOENT
+      false
+    end
+
+    # 危ない変更の一覧。ホストが差分から決める(コードの自己申告ではない)。順番は決まった並び。
+    def rhombus_dangers(before, after, changed, removed, removed_dirs)
+      list = []
+      removed.each { |path| list << "消す: #{path}" }
+      removed_dirs.each { |path| list << "フォルダーを消す: #{path}" }
+      changed.each do |path|
+        old = before[path]
+        next unless old && old.bytesize >= 64 && after[path].bytesize * 2 < old.bytesize
+        list << "半分より小さくなる: #{path}(#{old.bytesize} → #{after[path].bytesize} バイト)"
+      end
+      (changed + removed).each do |path|
+        list << "共有に出る: #{path}" if path == "shared_drive" || path.start_with?("shared_drive/")
+      end
+      list
+    end
+
+    # 下書きの差分。読めるように、unified diff で。大きいときは out_max で切る。
+    def rhombus_diff(workspace, before, after, changed, removed)
+      text = +""
+      Dir.mktmpdir("hako-rhombus-diff-") do |dir|
+        (changed + removed).each do |path|
+          old_file = File.join(dir, "old")
+          new_file = File.join(dir, "new")
+          File.binwrite(old_file, before.fetch(path, ""))
+          File.binwrite(new_file, after.fetch(path, ""))
+          old_label = before.key?(path) ? "a/#{path}" : "/dev/null"
+          new_label = after.key?(path) ? "b/#{path}" : "/dev/null"
+          out, = Open3.capture2("diff", "-u", "--label", old_label, "--label", new_label, old_file, new_file)
+          text << out
+        end
+      end
+      truncate_output(text)
     end
 
     def mruby_file_move_prelude(workspace, scopes)

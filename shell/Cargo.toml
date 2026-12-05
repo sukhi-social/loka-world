@@ -1,0 +1,30 @@
+[package]
+name = "loka-shell"
+version = "0.1.0"
+edition = "2024"
+description = "(試作)loka の薄い殻。MCP の受け口とトークンの確認を Rust で持ち、道具と画面は Node(server.mjs)へ渡す。"
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+base64 = "0.22"
+bytes = "1"
+chrono = "0.4"
+hex = "0.4"
+hmac = "0.12"
+http = "1"
+libc = "0.2"
+oauth2 = "5"
+openidconnect = "4"
+oxide-auth = "0.6"
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+sha2 = "0.10"
+subtle = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "fs", "time", "process", "io-util", "sync"] }
+url = "2"
