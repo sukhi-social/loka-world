@@ -1,0 +1,75 @@
+#lang rhombus/and_meta
+// 部屋と状態は ruby(room.rb / state.rb)が持つ。ここは、その声を聞く細い橋(room.mjs・state.mjs と同じ)。
+// 箱(Landlock)の外で走る側(tool_host.rhm)だけが使う。rhombus_eval の本文からは読めない。
+//
+// 置き場所(paths.mjs と同じ):
+//   WORLD_DATA(既定 ~/.shiro/world) / ROOM_ROOT(<DATA>/room) / WORLD_STATE(<DATA>/state)
+// どの ruby スクリプトも JSON を一つ返す。失敗は {"error": "..."}。失敗は error で投げる。
+import:
+  rhombus/json
+  rhombus/subprocess
+  rhombus/runtime_path
+  rhombus/envvar
+  rhombus/thread open
+  lib("racket/port.rkt") as rport
+
+export:
+  room
+  state
+  account_ok
+
+runtime_path.def ruby_dir: "../ruby"
+
+fun env(name :: String):
+  match envvar.getenv(name)
+  | s :: String when s != "": s
+  | ~else: #false
+
+def data_dir: env("WORLD_DATA") || (Path(env("HOME") || "/") +/ ".shiro" +/ "world").string()
+def room_root: env("ROOM_ROOT") || (Path(data_dir) +/ "room").string()
+def state_dir: env("WORLD_STATE") || (Path(data_dir) +/ "state").string()
+def timezone: env("WORLD_TIMEZONE") || "Asia/Seoul"
+def ruby: (match subprocess.find_executable_path("ruby")
+           | p :: Path: p.string()
+           | ~else: "/usr/bin/ruby")
+
+// アカウント名は道(state/users/<account>)に入るので、ここでも形を確かめる。
+fun account_ok(a) :: Boolean:
+  a is_a String && a != "" && a.length() <= 64 && !(a.contains("/")) && !(a.contains("..")) && !(a.contains("\u0000"))
+
+// env(1) で、決めた変数だけを足して ruby を呼ぶ(親の環境はそのまま継ぐ。room.mjs と同じ)。
+fun run_ruby(script :: String, vars :: List, args :: List, ~input: input :: String = "") :
+  let file = (ruby_dir +/ script).string()
+  let p = subprocess.run("/usr/bin/env", & vars, ruby, file, & args,
+                         ~in: #'pipe, ~out: #'pipe, ~err: #'pipe)
+  p.in.write_string(input)
+  p.in.close()
+  let err_text = Box("")
+  let t = thread: err_text.value := rport.#{port->string}(p.err)
+  let text = rport.#{port->string}(p.out)
+  let code = p.wait()
+  t.wait()
+  let parsed = (try:
+                  json.from_string(text)
+                  ~catch _: #'unreadable)
+  cond
+  | parsed == #'unreadable:
+      error(script ++ " の返しが読み取れません(exit " ++ to_string(code) ++ "): " ++ text)
+  | parsed is_a Map && parsed.has_key("error"): error(to_string(parsed["error"]))
+  | code != 0: error(script ++ " が exit " ++ to_string(code) ++ " " ++ err_text.value)
+  | ~else: parsed
+
+fun room(account :: String, args :: List, ~input: input :: String = ""):
+  run_ruby("room.rb",
+           ["ROOM_ROOT=" ++ room_root, "WORLD_STATE=" ++ state_dir,
+            "WORLD_ACCOUNT=" ++ account,
+            "WORLD_REGISTRY=" ++ (Path(state_dir) +/ "registry.json").string()],
+           args, ~input: input)
+
+fun state(account :: String, args :: List, ~input: input :: String = ""):
+  run_ruby("state.rb",
+           ["ROOM_ROOT=" ++ room_root,
+            "WORLD_ACCOUNT=" ++ account,
+            "WORLD_STATE=" ++ (Path(state_dir) +/ "users" +/ account).string(),
+            "TZ=" ++ timezone],
+           args, ~input: input)

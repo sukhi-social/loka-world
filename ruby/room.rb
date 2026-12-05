@@ -352,6 +352,13 @@ end
     box.run_mruby_shell(code, paths: selected, cwd: working)
   end
 
+  # Rhombus(試作)。範囲の決まりは mruby と同じ。変更は下書き → accept の二段で反映する。
+  def run_rhombus(code:, paths:, cwd: ".", accept: nil, ack: nil)
+    selected = Array(paths).map { |path| mruby_scope!(path) }
+    working = cwd.to_s == "." ? "." : mruby_scope!(cwd)
+    box.run_rhombus(code, paths: selected, cwd: working, accept: accept, ack: ack)
+  end
+
   # 長い処理を裏で走らせる。場所は desk/<project> の中だけ。
   def job_start(cmd:, project:, minutes: nil, network: "none", memory: "1g")
     dir = workspace!(project)
@@ -556,6 +563,9 @@ end
     when "mruby-shell"
       request = JSON.parse($stdin.read)
       run_mruby_shell(code: request.fetch("code"), paths: request.fetch("paths"), cwd: request.fetch("cwd", "."))
+    when "rhombus"
+      request = JSON.parse($stdin.read)
+      run_rhombus(code: request.fetch("code"), paths: request.fetch("paths"), cwd: request.fetch("cwd", "."), accept: request["accept"], ack: request["ack"])
     when "job-start"
       request = JSON.parse($stdin.read)
       job_start(cmd: request.fetch("cmd"), project: request.fetch("project"), minutes: request["minutes"],

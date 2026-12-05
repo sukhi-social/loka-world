@@ -1,0 +1,24 @@
+#lang rhombus
+// loka の部屋の、登録済みの小さな道具。raco make でコンパイルしておき、run_rhombus の本文から loka.〜 で呼ぶ。
+// 本文(その場で eval するもの)で育って、人が確かめたものだけを、ここへ上げる。
+
+export:
+  edit
+  text_files
+
+// path の中身を f に通し、変わったときだけ書き戻す。変わったら #true。
+fun edit(path :: PathString, f :: Function) :: Boolean:
+  let before = filesystem.read_string(path)
+  let after = f(before)
+  if after == before
+  | #false
+  | filesystem.write_string(path, after, ~exists: #'truncate)
+    #true
+
+// dir の下(深くまで)の、ext で終わるファイル。名前の順。
+fun text_files(dir :: PathString, ext :: String) :: List:
+  let found:
+    for List (p in filesystem.files(dir, ~recur: #true, ~add_path: #true)):
+      keep_when filesystem.file_exists(p) && p.string().ends_with(ext)
+      p.string()
+  found.sort()

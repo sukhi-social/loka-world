@@ -1,0 +1,34 @@
+#lang rhombus
+// 段の決まり(コンパイル時に使う)。tools.mjs の LEVEL・needsReview・watchRefusal と同じ中身を、名前で書く。
+//   段は数ではなく、「何をするか」の名前:
+//     read(L1 部屋を読む) write(L2 部屋を書く) breathe(L3 呼吸) run(L4 裏で走らせる)
+//     publish(L5 外に出す) world(L6 外を読む) mac(L7 Mac を触る)
+//   文脈:
+//     "run"   … ふつうの一回。publish と mac は下書きになる(yes で二度目に言う)
+//     "wait"  … 同じものを何度も呼ぶ。下書きを繰り返さないよう、publish と mac は置けない
+//     "watch" … loka の時計が、間をおいて何度も呼ぶ。読むだけ(read と world)
+export: label two_step refusal
+
+fun label(lv :: String) :: String:
+  match lv
+  | "read": "L1 部屋を読む"
+  | "write": "L2 部屋を書く"
+  | "breathe": "L3 呼吸"
+  | "run": "L4 裏で走らせる"
+  | "publish": "L5 外に出す"
+  | "world": "L6 外を読む"
+  | "mac": "L7 Mac を触る"
+
+fun two_step(lv :: String) :: Boolean:
+  lv == "publish" || lv == "mac"
+
+// 置けるなら #false、置けないなら理由。
+fun refusal(ctx :: String, op :: String, lv :: String, watchable :: Boolean):
+  match ctx
+  | "wait" when two_step(lv):
+      op +& " は " +& label(lv) +& "。wait の中では、下書きを繰り返し作らないよう置けない"
+  | "watch" when !(lv == "read" || lv == "world"):
+      op +& " は " +& label(lv) +& "。watch の中に置けるのは、読むだけ(L1・L6)"
+  | "watch" when !watchable:
+      op +& " は、watch からは呼ばない(読むだけでも、既読をつける・入れ子になる・日記など)"
+  | ~else: #false

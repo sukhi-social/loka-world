@@ -28,7 +28,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { z } from "zod";
 
 import "./paths.mjs"; // ROOM_ROOT / STATE_DIR を先に決める
-import { accessKey, bearerOk, oauthClient, ownerAccount, tokenAccount } from "./auth.mjs";
+import { accessKey, bearerOk, oauthClient, ownerAccount, passphraseOk, tokenAccount, verifyState } from "./auth.mjs";
 import { fetchExternal, githubDiscussions, githubIssues } from "./external.mjs";
 import { MAX_STEPS, runFlow, validate } from "./flow.mjs";
 import { handleMac, macExec, macStatus } from "./mac.mjs";
@@ -128,7 +128,7 @@ export function createServer({ readonlyTools = [], account = ownerAccount() } = 
   ]);
   // mruby script は指定範囲を書き換えられるので、破壊的操作として確認する。
   // run_flow は、シェルもジョブも Mac も呼べる窓なので、正直に destructive と申告する。
-  const DESTRUCTIVE = new Set(["run_flow", "run_mruby_shell", "job_start", "mac_exec"]);
+  const DESTRUCTIVE = new Set(["run_flow", "run_mruby_shell", "run_rhombus", "job_start", "mac_exec"]);
 
   // どの道具の返事にも付く loka_context に、届いている見張りを載せる(Web の AI は、来たときにしか気づけない)。
   const safeWatchContext = (acct) => {
@@ -586,6 +586,44 @@ ${closing}
     async ({ code, paths, cwd }) =>
       asText(await roomFor(["mruby-shell"], JSON.stringify({ code, paths, cwd }))),
   );
+
+  // 試作: Rhombus。WORLD_RHOMBUS=1 のときだけ置く(Racket と rhombus/install.sh が要る)。
+  if (process.env.WORLD_RHOMBUS === "1") {
+    reg(
+      "run_rhombus",
+      {
+        description:
+          "(試作)Rhombus の短いコードで、desk・library・achievements・shared_drive の指定範囲を読み、整える。範囲の決まりは run_mruby_shell と同じ。" +
+          "本文だけを書く(#lang は要らない)。filesystem.read_string / write_string / files と rx が使え、登録済みの loka.edit(path, fun (s): …) と loka.text_files(dir, ext) がある。" +
+          "ファイルを変えるコードは、二段で反映する。一度目は変えずに、返事の draft に diff と hash を返す。" +
+          "diff を読んで、よければ同じ code・paths・cwd に accept: hash をつけて呼びなおす(hash はランダム。15 分以内、一度だけ)。そのあいだに元が変わっていたら、新しい draft が返る。" +
+          "draft に dangers(消す・半分より小さくなる・共有に出る)があるときは、ack に dangers の各行を一字一句そのまま書き写す。" +
+          "変更のないコード(計算・読むだけ)は一度で終わる。" +
+          "phase は compile(読む・展開で止まった。何も動いていない)/ run(走っていて失敗)/ done / timeout。行番号は本文の行。" +
+          "例(paths に desk/floorp、cwd も desk/floorp):\n```rhombus\n" +
+          "for (f in loka.text_files(\".\", \".md\")):\n" +
+          "  when loka.edit(f, fun (s): s.replace(\"http://\", \"https://\", ~all: #true))\n" +
+          "  | println(\"changed \" +& f)\n```",
+        inputSchema: {
+          code: z.string().min(1).max(64 * 1024).describe("Rhombus の本文。最大64KiB、実行時間は既定10秒。"),
+          paths: z
+            .array(z.string().min(1).max(1024))
+            .min(1)
+            .max(8)
+            .describe("コードに渡す workspace のファイルまたはディレクトリ。合計16MiBまで。"),
+          cwd: z.string().max(1024).default(".").describe("コピーした部屋の中での作業ディレクトリ。既定はルート。"),
+          accept: z.string().max(64).optional().describe("前の返事の draft.hash。読んだ diff のとおりに反映するときだけ。"),
+          ack: z
+            .array(z.string().max(2048))
+            .max(64)
+            .optional()
+            .describe("draft.dangers があるときだけ。各行をそのまま、同じ順で書き写す。"),
+        },
+      },
+      async ({ code, paths, cwd, accept, ack }) =>
+        asText(await roomFor(["rhombus"], JSON.stringify({ code, paths, cwd, accept, ack }))),
+    );
+  }
 
   // ── 流れ(run_flow)────────────────────────────────────────────────────
   //
@@ -1697,10 +1735,30 @@ function bearer(req) {
   return (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
 }
 
+// 殻(shell/、Rust)の裏で立つとき(WORLD_BEHIND_SHELL=1)。トークンを確かめるのも、認可の記録(auth.json)を
+// 書くのも殻ひとり。ここは、127.0.0.1 から合鍵つきで来た殻の要求だけを受け、殻が確かめたアカウント
+// (x-loka-account)で道具を呼ぶ。auth.json は読まない・書かない(ここで書くと、殻の記録を古い写しで消してしまう)。
+const BEHIND_SHELL = process.env.WORLD_BEHIND_SHELL === "1";
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+
+function shellAccount(req, given) {
+  if (!LOOPBACK.has(req.socket.remoteAddress) || !passphraseOk(given)) return null;
+  const acct = req.headers["x-loka-account"];
+  return typeof acct === "string" && acct !== "" ? acct : null;
+}
+
+// 殻の裏では、OAuth の道のうち Node に残るのは Mac の道だけ(sukhi からの戻りも、purpose が mac のときだけ)。
+function shellKeepsOAuth(url) {
+  if (url.pathname === "/oauth/sukhi/mac") return true;
+  if (url.pathname === "/oauth/sukhi/callback") return verifyState(url.searchParams.get("state"))?.purpose === "mac";
+  return false;
+}
+
 async function handleMcp(req, res, origins) {
   if (!origins.has(hostOf(req))) return sendJson(res, 403, { error: `host を見せない: ${req.headers.host}` });
   const given = bearer(req);
-  if (!bearerOk(given)) {
+  const fromShell = BEHIND_SHELL ? shellAccount(req, given) : null;
+  if (BEHIND_SHELL ? !fromShell : !bearerOk(given)) {
     const origin = originOf(req);
     return sendJson(
       res,
@@ -1711,7 +1769,7 @@ async function handleMcp(req, res, origins) {
   }
 
   // トークンの持ち主の設定で、「読み取り専用と申告する道具」を決める。
-  const account = tokenAccount(given) ?? ownerAccount();
+  const account = fromShell ?? tokenAccount(given) ?? ownerAccount();
   const server = createServer({ readonlyTools: accountReadonlyTools(account), account });
   // stateless + JSON 応答。状態は /room と /state にあるので、transport は
   // 毎回新しくてよい。curl でも読みやすい。
@@ -1771,6 +1829,7 @@ async function runHttp() {
       if (await handleVoiceHttp(req, res, url)) return;
 
       if (path.startsWith("/oauth/") || path.startsWith("/.well-known/")) {
+        if (BEHIND_SHELL && !shellKeepsOAuth(url)) return sendJson(res, 404, { error: "認可は殻(shell/)が持つ" });
         if (await handleOAuth(req, res, url)) return;
       }
 

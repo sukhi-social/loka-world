@@ -1,0 +1,193 @@
+#lang rhombus
+// 道具の中身を Rhombus で(移しおえたものから、ひとつずつ)。
+//
+// 殻(shell/)が、箱(Landlock)の外で、ずっと一つ走らせておく。rhombus_eval の本文が道具を呼ぶと、
+// 殻は、ここに中身のある道具なら、ここに頼む。無い道具は、これまでどおり Node の run_flow の一手で呼ぶ。
+// 部屋と状態は ruby(room.rb / state.rb)が持つ。ここは引数を確かめて、ruby を呼ぶだけ(server.mjs の道具と同じ)。
+//
+// 管(stdin / stdout。1 行に JSON 一つ):
+//   はじめに  → {"ops": [ここに中身のある op, …]}
+//   頼み      ← {"id": n, "account": "…", "op": "task_list", "args": {…}}
+//   返事      → {"id": n, "ok": 値} か {"id": n, "error": "…"}
+// 頼みは一つずつ順に(殻が順に送る)。
+//
+// server.mjs(zod)との違い: 知らない引数は、黙って捨てずに断る(書きまちがいに、すぐ気づけるように)。
+import:
+  rhombus/json
+  "room.rhm" open
+
+export:
+  tools
+  handle
+
+// ── 引数 ──────────────────────────────────────────────
+
+fun given(a :: Map, k :: String):
+  match a.get(k, #'null)
+  | #'null: #false
+  | v: v
+
+// 決めた名前のほかは断る。
+fun allow(a :: Map, names :: List):
+  for (k in a.keys()):
+    unless names.contains(k)
+    | error(to_string(k) ++ ": この道具には無い引数"
+              ++ (if names == [] | "(引数は取らない)" | "(あるのは " ++ String.join(names, " / ") ++ ")"))
+
+fun opt_text(a :: Map, k :: String):
+  match given(a, k)
+  | #false: #false
+  | s :: String when s != "": s
+  | ~else: error(k ++ ": 空でない文字列で書く")
+
+fun need_text(a :: Map, k :: String):
+  opt_text(a, k) || error(k ++ ": 要る(空でない文字列)")
+
+fun is_date(s :: String) :: Boolean:
+  s.length() == 10
+    && (for all (i in 0..10):
+          if i == 4 || i == 7
+          | s[i] == Char"-"
+          | Char.is_numeric(s[i]))
+
+fun opt_date(a :: Map, k :: String):
+  match opt_text(a, k)
+  | #false: #false
+  | s when is_date(s): s
+  | ~else: error(k ++ ": YYYY-MM-DD で書く")
+
+fun opt_visibility(a :: Map):
+  match opt_text(a, "visibility")
+  | #false: #false
+  | s when s == "public" || s == "private": s
+  | ~else: error("visibility: public か private")
+
+// ruby に渡す引数: 値のあるものだけ --name 値 にする。
+fun cmd(name :: String, flags :: List) :: List:
+  let mutable out = [name]
+  for (f in flags):
+    let [k, v] = f
+    when v | out := out ++ ["--" ++ k, v]
+  out
+
+// ── 道具(server.mjs と同じふるまい)────────────────────
+
+// いまの時刻。曜日つき。
+fun clock_now(who, a):
+  allow(a, [])
+  state(who, ["now"])
+
+// 過去の時刻の並び。日ごとの出来事の数と、集中した時間。
+fun clock_rhythm(who, a):
+  allow(a, ["from", "to"])
+  state(who, cmd("rhythm", [["from", opt_date(a, "from")], ["to", opt_date(a, "to")]]))
+
+// いま集中中かどうか。
+fun focus_status(who, a):
+  allow(a, [])
+  state(who, ["focus"])
+
+// いまの様子と、扉のようす。
+fun status_get(who, a):
+  allow(a, [])
+  state(who, ["status"])
+
+// いま残っているタスク。
+fun task_list(who, a):
+  allow(a, [])
+  state(who, ["task-list"])
+
+// 日記を読み返す。visibility を省くと private、無ければ public も見る。
+fun diary_read(who, a):
+  allow(a, ["date", "visibility"])
+  let date = opt_date(a, "date")
+  let vis = opt_visibility(a)
+  let read = fun (v): room(who, cmd("diary-read", [["visibility", v], ["date", date]]))
+  if vis
+  | read(vis)
+  | try:
+      read("private")
+      ~catch e :: Exn:
+        try:
+          read("public")
+          ~catch _: throw e
+
+// 日記の一覧。visibility を省くと private、空なら public。
+fun diary_list(who, a):
+  allow(a, ["visibility", "from", "to"])
+  let from = opt_date(a, "from")
+  let to = opt_date(a, "to")
+  let list = fun (v): room(who, cmd("diary-list", [["visibility", v], ["from", from], ["to", to]]))
+  match opt_visibility(a)
+  | #false:
+      let r = list("private")
+      if r is_a List && r == [] | list("public") | r
+  | v: list(v)
+
+// 自分が入っているチーム。
+fun team_list(who, a):
+  allow(a, [])
+  room(who, ["team-list"])
+
+// チームのメンバー。
+fun team_members(who, a):
+  allow(a, ["team"])
+  room(who, ["team-members", "--team", need_text(a, "team")])
+
+// チームの共有にある物。
+fun team_files(who, a):
+  allow(a, ["team"])
+  room(who, ["team-files", "--team", need_text(a, "team")])
+
+// チームの共有にある物を読む。
+fun team_read(who, a):
+  allow(a, ["team", "path"])
+  room(who, ["team-read", "--team", need_text(a, "team"), "--path", need_text(a, "path")])
+
+def tools :: Map:
+  { "clock_now": clock_now,
+    "clock_rhythm": clock_rhythm,
+    "focus_status": focus_status,
+    "status_get": status_get,
+    "task_list": task_list,
+    "diary_read": diary_read,
+    "diary_list": diary_list,
+    "team_list": team_list,
+    "team_members": team_members,
+    "team_files": team_files,
+    "team_read": team_read }
+
+// ── 管 ────────────────────────────────────────────────
+
+// 頼み一行に、返事を一つ。
+fun handle(line :: String) :: Map:
+  let req = (try:
+               json.from_string(line)
+               ~catch _: #false)
+  let id = (if req is_a Map | req.get("id", #'null) | #'null)
+  let fail = fun (why :: String): { "id": id, "error": why }
+  cond
+  | !(req is_a Map): fail("頼みが読めない")
+  | !account_ok(req.get("account", #false)): fail("アカウントの形がおかしい")
+  | ~else:
+      let args = req.get("args", {})
+      match tools.get(req.get("op", ""), #false)
+      | #false: fail("ここには中身の無い道具: " ++ to_string(req.get("op", "")))
+      | f when !(args is_a Map): fail("args は { } で")
+      | f:
+          try:
+            { "id": id, "ok": f(req["account"], args) }
+            ~catch e :: Exn: fail(e.message)
+
+fun send(v :: Map):
+  println(json.to_string(v))
+  Port.Output.current().flush()
+
+module main:
+  send({ "ops": tools.keys() })
+  recur loop ():
+    match Port.Input.current().read_line()
+    | line :: String:
+        send(handle(line))
+        loop()
+    | ~else: #void

@@ -14,7 +14,7 @@ export const LEVELS = {
   welcome: 1, skill_loka_pace: 1, diary_read: 1, diary_list: 1,
   loka_tools: 1, clock_now: 1, focus_status: 1, status_get: 1, task_list: 1, clock_rhythm: 1, job_status: 1, pomodoro_get: 1,
   team_list: 1, team_members: 1, team_files: 1, team_read: 1,
-  run_mruby_shell: 2, run_flow: 2, diary_write: 2, task_add: 2, task_complete: 2, submit_ticket: 2,
+  run_mruby_shell: 2, run_rhombus: 2, run_flow: 2, diary_write: 2, task_add: 2, task_complete: 2, submit_ticket: 2,
   upload_files: 2,
   clock_log: 2, status_set: 2, focus_start: 2, focus_end: 2, focus_work_mode: 2,
   team_create: 2, team_add_member: 2, team_remove_member: 2,

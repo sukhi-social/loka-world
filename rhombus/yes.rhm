@@ -1,0 +1,29 @@
+#lang rhombus/and_meta
+// はい(yes)。rhombus_eval の本文(走り手が code.rhm として読むもの)だけが import する。
+//   書けるのは字面の文字列だけ(表示された id・hash・dangers を、自分の手で書き写す)。
+//   書いた場所が eval の本文でなければ、展開のときに止める。
+//   ほんとうの門は殻: はいは、前の rhombus_eval で作った下書きにだけ通る(同じ一回の中の下書きには通らない)。
+import:
+  "levels.rhm" open
+export: yes
+
+meta:
+  fun is_text(p):
+    match p
+    | '$(s :: String)': #true
+    | ~else: #false
+
+  def eval_source = "code.rhm"
+
+expr.macro 'yes($id, ~hash: $hash, ~ack: [$ack, ...])':
+  ~op_stx: self
+  let src = (self.srcloc() && self.srcloc().source) || #false
+  unless src == eval_source
+  | syntax_meta.error("yes は、rhombus_eval の本文でだけ言う(ほかのファイルには書かない)", self)
+  let c = syntax_parameter_meta.lookup('ctx')
+  unless c == "run"
+  | syntax_meta.error("yes は、ふつうの一回でだけ言う(" ++ c ++ " の中では言わない)", self)
+  for (p in [id, hash, ack, ...]):
+    unless is_text(p)
+    | syntax_meta.error("yes: 表示されたものを、字面の \"…\" で書き写す(式では書かない)", p)
+  'host_yes($id, $hash, [$ack, ...])'
