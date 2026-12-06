@@ -15,7 +15,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,6 +32,7 @@ type SukhiPost struct {
 
 // ── 模した広場(test feed)────────────────────────────────────────
 
+// 広場は、出した順に並ぶ(古いものが先)。番号の字面では並べない(t10 は t9 より新しい)。
 func (b *Box) sukhiFeed() []SukhiPost {
 	var feed []SukhiPost
 	_ = b.readState("sukhi_feed", &feed)
@@ -40,6 +41,34 @@ func (b *Box) sukhiFeed() []SukhiPost {
 
 func (b *Box) sukhiSaveFeed(feed []SukhiPost) error {
 	return b.writeState("sukhi_feed", feed)
+}
+
+// nextPostID は、いまある番号(t<n>)の、いちばん大きいものの次。数え直しで、番号を重ねない。
+func nextPostID(feed []SukhiPost) string {
+	max := 0
+	for _, p := range feed {
+		if n, err := strconv.Atoi(strings.TrimPrefix(p.ID, "t")); err == nil && n > max {
+			max = n
+		}
+	}
+	return fmt.Sprintf("t%d", max+1)
+}
+
+// inboxOf は、受信箱:caller の投稿への返事(in_reply_to が、caller の出したものを指すもの)。
+func inboxOf(feed []SukhiPost, caller string) []SukhiPost {
+	mine := map[string]bool{}
+	for _, p := range feed {
+		if p.Author == caller {
+			mine[p.ID] = true
+		}
+	}
+	var inbox []SukhiPost
+	for _, p := range feed {
+		if p.InReplyTo != "" && mine[p.InReplyTo] && p.Author != caller {
+			inbox = append(inbox, p)
+		}
+	}
+	return inbox
 }
 
 func (b *Box) SukhiSeed() {
@@ -158,12 +187,14 @@ func (b *Box) SukhiDraft(op string, args map[string]any) (any, error) {
 
 // SukhiAccept は、預かりを一回だけ取り出し、期限内で、中身が同じときだけ、出す。
 func (b *Box) SukhiAccept(caller string, op string, args map[string]any, id, h string) (any, error) {
+	// 下書きの取り出しから、広場への書き足しまで、一つの鍵の内で。
+	// 二つの accept が同時に来ても、片方の投稿が、もう片方の書き戻しで消えないように。
 	b.mu.Lock()
+	defer b.mu.Unlock()
 	m := b.draftsLocked()
 	p, ok := m[id]
 	delete(m, id) // 通っても通らなくても、一回きり
 	_ = b.writeStateLocked("pending", m)
-	b.mu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("その下書きは無い(期限が切れたか、もう使った)。下書きからやりなおす")
 	}
@@ -174,10 +205,14 @@ func (b *Box) SukhiAccept(caller string, op string, args map[string]any, id, h s
 		return nil, fmt.Errorf("道具や引数が、下書きと違う。本文を直したら、検査からやりなおす(この下書きは使えなくなった)")
 	}
 	// 出る。模した広場への、まっすぐな投稿。
-	feed := b.sukhiFeed()
-	feed = append(feed, SukhiPost{ID: fmt.Sprintf("t%d", len(feed)+1), Author: caller, Text: textOf(args), CreatedAt: now2(), InReplyTo: strOf(args, "in_reply_to_id")})
-	_ = b.sukhiSaveFeed(feed)
-	return map[string]any{"status": "ran", "executed": true, "posted_to": "test feed(模した広場)"}, nil
+	var feed []SukhiPost
+	_ = b.readStateLocked("sukhi_feed", &feed)
+	post := SukhiPost{ID: nextPostID(feed), Author: caller, Text: textOf(args), CreatedAt: now2(), InReplyTo: strOf(args, "in_reply_to_id")}
+	feed = append(feed, post)
+	if err := b.writeStateLocked("sukhi_feed", feed); err != nil {
+		return nil, fmt.Errorf("広場に書けなかった(下書きは使い切った。下書きからやりなおす): %w", err)
+	}
+	return map[string]any{"status": "ran", "executed": true, "id": post.ID, "posted_to": "test feed(模した広場)"}, nil
 }
 
 func textOf(args map[string]any) string {
@@ -196,16 +231,17 @@ func strOf(args map[string]any, key string) string {
 //   - 未読の数と、続け方(since)
 //   - 無いときは、無いと
 //   - これが模した広場であることも、書く
-func (b *Box) SukhiScreen() map[string]any {
+//
+// 未読は、受信箱(自分の投稿への返事)のうち、まだ read_inbox で読んでいないもの。
+// 数える範囲と、既読にする範囲を、同じにしておく(数えたのに、読む道が無い、を作らない)。
+func (b *Box) SukhiScreen(caller string) map[string]any {
 	feed := b.sukhiFeed()
-	feedCopy := make([]SukhiPost, len(feed))
-	copy(feedCopy, feed)
-	sort.Slice(feedCopy, func(i, j int) bool { return feedCopy[i].ID > feedCopy[j].ID })
-	latest := feedCopy
-	if len(latest) > 5 {
-		latest = latest[:5]
+	// 新しいものから五つ。広場は出した順なので、後ろから。
+	latest := make([]SukhiPost, 0, 5)
+	for i := len(feed) - 1; i >= 0 && len(latest) < 5; i-- {
+		latest = append(latest, feed[i])
 	}
-	unread := b.sukhiUnread()
+	unread := b.sukhiUnread(feed, caller)
 	screen := map[string]any{
 		"app":    "sukhi(模した広場 ── test feed)",
 		"unread": unread,
@@ -213,38 +249,39 @@ func (b *Box) SukhiScreen() map[string]any {
 		"verbs":  "screen / read_home / read_inbox / post / reply。post と reply は、二段の門(下書き → accept)",
 	}
 	if unread == 0 {
-		screen["inbox"] = "受信箱は、空。誰も待っていない"
+		screen["inbox"] = "受信箱に、新しい返事は無い"
 	} else {
 		screen["inbox_hint"] = "sukhi({ do: \"read_inbox\" }) で読める"
 	}
 	return screen
 }
 
-// sukhiUnread は、前に読んだところから、増えた数。
-func (b *Box) sukhiUnread() int {
-	var seen map[string]string // id → read marker
+// sukhiUnread は、受信箱のうち、まだ読んでいない数。
+func (b *Box) sukhiUnread(feed []SukhiPost, caller string) int {
+	var seen map[string]string // id → 読んだ時刻
 	_ = b.readState("sukhi_seen", &seen)
-	feed := b.sukhiFeed()
 	n := 0
-	for _, p := range feed {
-		if p.Author == "shiro" {
-			continue // 自分の声は、未読に数えない
-		}
-		if seen == nil || seen[p.ID] == "" {
+	for _, p := range inboxOf(feed, caller) {
+		if seen[p.ID] == "" {
 			n++
 		}
 	}
 	return n
 }
 
-func (b *Box) sukhiMarkSeen() {
-	feed := b.sukhiFeed()
+// sukhiMarkSeen は、渡したものだけを、既読にする。
+func (b *Box) sukhiMarkSeen(posts []SukhiPost) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	seen := map[string]string{}
-	_ = b.readState("sukhi_seen", &seen)
-	for _, p := range feed {
+	_ = b.readStateLocked("sukhi_seen", &seen)
+	if seen == nil {
+		seen = map[string]string{}
+	}
+	for _, p := range posts {
 		seen[p.ID] = now2()
 	}
-	_ = b.writeState("sukhi_seen", seen)
+	_ = b.writeStateLocked("sukhi_seen", seen)
 }
 
 // ── 道具の、受け口 ──────────────────────────────────────────────────
@@ -256,7 +293,7 @@ func (b *Box) Sukhi(ctx context.Context, caller string, args map[string]any) (an
 	}
 	switch do {
 	case "screen", "":
-		return b.SukhiScreen(), nil
+		return b.SukhiScreen(caller), nil
 	case "read_home":
 		feed := b.sukhiFeed()
 		if len(feed) == 0 {
@@ -266,23 +303,11 @@ func (b *Box) Sukhi(ctx context.Context, caller string, args map[string]any) (an
 	case "read_inbox":
 		// 受信箱:自分の投稿への返事(in_reply_to が、自分の出したものを指しているもの)。
 		// 変化は、書いておかないと見えない ── 読んだら、既読になる。
-		feed := b.sukhiFeed()
-		mine := map[string]bool{}
-		for _, p := range feed {
-			if p.Author == caller {
-				mine[p.ID] = true
-			}
-		}
-		var inbox []SukhiPost
-		for _, p := range feed {
-			if p.InReplyTo != "" && mine[p.InReplyTo] {
-				inbox = append(inbox, p)
-			}
-		}
+		inbox := inboxOf(b.sukhiFeed(), caller)
 		if len(inbox) == 0 {
 			return "受信箱は、空。自分の投稿への返事は、まだ来ていない。", nil
 		}
-		b.sukhiMarkSeen()
+		b.sukhiMarkSeen(inbox)
 		return map[string]any{"inbox": inbox, "note": "読んだので、既読にした。次の unread は、ここから数える"}, nil
 	case "post", "reply":
 		// 二段の門。accept があれば、預かりを確かめて、出す。なければ、預かるだけ。
