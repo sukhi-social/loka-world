@@ -105,33 +105,15 @@ func toJsonNumber(v any) (string, bool) {
 }
 
 func formatFloat(f float64) string {
-	// Go の encoding/json と同じ形:整数の幅が収まるなら小数点を付けない。
-	abs := f
-	if abs < 0 {
-		abs = -abs
-	}
-	if abs == 0 {
+	// JavaScript の JSON.stringify は -0 を "0" と書く。Go の encoding/json は "-0"。
+	if f == 0 {
 		return "0"
 	}
-	if abs >= 1e21 || abs < 1e-6 {
-		// JavaScript: 1e+21 の形。Go の 'e' 形式と、仮数・指数の形を合わせる。
-		s := fmt.Sprintf("%e", f)
-		// Go: 1e+21 → JS: 1e+21(同じ)。仮数が 1 桁になるよう整える。
-		return jsExponent(s)
-	}
-	var out []byte
-	out, _ = json.Marshal(f) // encoding/json は、float64 を JS と同じ shortest 形で出す
+	// encoding/json は、float64 を JS の Number#toString と同じ形で出す:
+	// 最短の桁(往復できる最小)、1e-6 <= |f| < 1e21 は小数の形、その外は指数の形で、
+	// 指数の 0 埋めを落とす(1e-07 ではなく 1e-7)。%e は 6 桁に丸めるので、使わない。
+	out, _ := json.Marshal(f)
 	return string(out)
-}
-
-func jsExponent(s string) string {
-	// Go の %e は "1.000000e+21"。JavaScript は "1e+21"。
-	mantissa, exp, ok := strings.Cut(s, "e")
-	if !ok {
-		return s
-	}
-	mantissa = strings.TrimRight(strings.TrimRight(mantissa, "0"), ".")
-	return mantissa + "e" + exp
 }
 
 func writeJSONString(b *strings.Builder, s string) {
