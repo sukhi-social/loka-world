@@ -13,6 +13,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -167,7 +169,12 @@ func (b *Box) SukhiDraft(op string, args map[string]any) (any, error) {
 		return map[string]any{"status": "held", "executed": false, "reason": why}, nil
 	}
 	h := gate.HashOf(op, args)
-	id := fmt.Sprintf("pd_%s", time.Now().Format("060102150405")+fmt.Sprint(time.Now().UnixNano()%10000))
+	// id は、ぶつからず、推し量れないもの(時刻からは作らない。同じ秒の下書きが、互いを上書きしないように)。
+	var raw [12]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return nil, err
+	}
+	id := "pd_" + hex.EncodeToString(raw[:])
 	exp := time.Now().Add(pendingMinutes * time.Minute).Unix()
 	b.mu.Lock()
 	m := b.draftsLocked()
