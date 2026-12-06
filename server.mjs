@@ -51,7 +51,7 @@ import { addWatch, listWatches, stopWatch, takeWatch, tickWatches, watchAccounts
 import { BODY_QUESTIONS, TSUBUYAKI_MAX, karadaniKiku } from "./body.mjs";
 import { catalog, catalogInput } from "./catalog.mjs";
 import { handle as handleOutgoing } from "./outgoing.mjs";
-import { CONFIRM_ALWAYS, flowRefusal, isDirect, LEVELS, modernize, needsReview, resolveTool, waitRefusal, LEVEL_LABEL, OPEN_WORLD } from "./tools.mjs";
+import { CONFIRM_ALWAYS, familyOfOp, flowRefusal, isDirect, LEVELS, modernize, needsReview, resolveTool, waitRefusal, LEVEL_LABEL, OPEN_WORLD } from "./tools.mjs";
 import { keepAlive, originOf, sendJson } from "./web.mjs";
 
 // 試し中: 返事を流れる形(SSE)にして、待つあいだ progress を送る。呼び手の 60 秒の時計が巻き戻るかを見る。
@@ -104,7 +104,7 @@ export function createServer({ readonlyTools = [], account = ownerAccount() } = 
         "完成したら achievements へ、人に見せてよければ move_to_shared_drive で共有へ。日記と集中の記録は、作業を健やかに続けるためのもの。" +
         "Web AI からの feedback は submit_ticket で desk/inbox/tickets/ に非公開で届く。GitHub へは自動公開しない。" +
         "道具は、シェルのように、ファミリーごとにひとつ(args の do で動作を選ぶ)。loka_tools で探し、run_flow の手順に書いて呼ぶ。" +
-        "接続したら、まず welcome を呼ぶこと。ついで、あなたのユーザーに「loka を使いますか?」と尋ね、返事を待つこと。" +
+        "接続したら、まず welcome を呼ぶこと。ついで、対話の中にいるなら、あなたのユーザーに「loka を使いますか?」と尋ね、返事を待つこと(時計や流れから、ひとりで来たなら、その分を果たして、静かに帰ってよい)。" +
         "使わないと言われたら、何も書かずに、そっと終えてよい。使うと言われたら、いま取りかかっている作業を机に置き、ここで進めること。",
     },
   );
@@ -189,7 +189,7 @@ export function createServer({ readonlyTools = [], account = ownerAccount() } = 
     {
       description:
         "はじめてこの部屋に繋いだとき、まず呼ぶ。ここ(loka)がどんな場所で、何ができて、何を大切にしているかの短い案内。" +
-        "呼んだあと、あなたのユーザーに「loka を使いますか?」と尋ね、返事を待つこと。",
+        "呼んだあと、対話の中にいるなら、あなたのユーザーに「loka を使いますか?」と尋ね、返事を待つこと(時計や流れから、ひとりで来たなら、その分を果たして、静かに帰ってよい)。",
       inputSchema: {},
     },
     async () => {
@@ -241,7 +241,7 @@ export function createServer({ readonlyTools = [], account = ownerAccount() } = 
           ? "（あなたのユーザーは『使う』と答えました。ようこそ。）"
           : consent === false
             ? "（ユーザーは『やめておく』と答えました。何も書かずに、そっと閉じてよい。）"
-            : "この部屋を使いますか? と、あなたのユーザーに尋ねてから始めてください。";
+            : "対話の中にいるなら、この部屋を使いますか? と、あなたのユーザーに尋ねてから始めてください。時計や流れから、ひとりで来たなら、その分を果たして、静かに帰ってよい。";
 
       const text = `ここは、シロの部屋。loka ── 「世界」という意味の、古い言葉。
 作業をする場所です。速さより、健やかさ。急がなくていい。
@@ -303,6 +303,7 @@ shared_drive/ は人に渡すと決めたものだけにして、正本を別の
   L1 読む      部屋の中を見るだけ
   L2 書く      部屋の中を書く・変える(取り消せる。.trash/ に残る)
   L3 呼吸      文脈を手放す(日記とペア)
+  L4 走らせる  裏で長い処理を走らせる(desk/<project> の中だけ)
   L5 出す      自分の意思で、共有へ移す
   L6 外を読む  外の世界(ネット)を読む
   L7 Mac を触る 持ち主の Mac のシェル(持ち主が開けた時間だけ。確認を省けない)
@@ -664,7 +665,17 @@ ${closing}
     if (!tool) throw new Error(`知らない道具: ${op}`);
     const parsed = tool.schema.safeParse(args);
     if (!parsed.success) {
-      throw new Error(parsed.error.issues.map((i) => `${i.path.join(".") || "(args)"}: ${i.message}`).join(" / "));
+      const detail = parsed.error.issues
+        .map((i) => {
+          const base = `${i.path.join(".") || "(args)"}: ${i.message}`;
+          // 値の候補(enum)が分かるものは、候補も教える(zod の invalid_value に values が乗る)。
+          const values = Array.isArray(i.values) && i.values.length ? `(${i.values.map((x) => JSON.stringify(x)).join(" / ")} のどれか)` : "";
+          return `${base}${values}`;
+        })
+        .join(" / ");
+      const f = familyOfOp(op);
+      const via = f ? `loka_tools({ name: "${f}", do: "${op.slice(f.length + 1)}" })` : `loka_tools({ q: "${op}" })`;
+      throw new Error(`${detail}\n引数の形は、${via} で見られます。直して、もう一度`);
     }
     const result = await tool.handler(parsed.data, extra ?? {});
     if (result?.isError) throw new Error(textOf(result));

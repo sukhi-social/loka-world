@@ -13,11 +13,12 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { FAMILIES, LEVEL_LABEL, LEVELS, resolveTool, toolOf, verbsOf } from "./tools.mjs";
 
 // 説明の最初の一文(一覧のための短い要約)。
+// 切るときは、切ったことを、隠さない(two-sights.md:住人は、書かれたものを信じる)。
 const summaryOf = (description = "") => {
   const first = description.split("\n")[0];
   const end = first.search(/[。]/);
   const sentence = end === -1 ? first : first.slice(0, end + 1);
-  return sentence.length > 80 ? `${sentence.slice(0, 79)}…` : sentence;
+  return sentence.length > 120 ? `${sentence.slice(0, 119)}…(続きは、loka_tools({ name }) で)` : sentence;
 };
 
 const levelOf = (op) => LEVELS[op] ?? 1;
