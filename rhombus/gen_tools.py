@@ -1,5 +1,5 @@
 # tools.mjs の LEVELS・FAMILIES・WATCH_EXCLUDED から、tools.rhm を作る(正本は tools.mjs)。
-#   python3 -I rhombus/gen_tools.py tools.mjs > rhombus/tools.rhm
+#   python3 -I rhombus/gen_tools.py node/tools.mjs > rhombus/tools.rhm
 import re, sys
 src = open(sys.argv[1]).read()
 levels = dict((k, int(v)) for k, v in re.findall(r"(\w+): (\d)", re.search(r"export const LEVELS = \{(.*?)\n\};", src, re.S).group(1)))

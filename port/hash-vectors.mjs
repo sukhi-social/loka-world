@@ -2,7 +2,7 @@
 // Go の移植と比べる。byte で同じでなければ、門は渡せない。
 //   node port/hash-vectors.mjs   … docs/port/hash-vectors.json を作り直す
 import { writeFileSync } from "node:fs";
-import { hashOf } from "../outgoing.mjs";
+import { hashOf } from "../node/outgoing.mjs";
 
 const samples = [
   { tool: "sukhi_post", args: { text: "こんにちは、世界。" } },

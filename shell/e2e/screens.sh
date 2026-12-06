@@ -21,7 +21,7 @@ if [ ! -d "$U" ]; then
 fi
 cd "$ROOT"
 export WORLD_DATA=$S WORLD_PASSPHRASE=test-key WORLD_CLOCK=off SUKHI_EAR=off WORLD_NODE_BIN=$NODE
-WORLD_TRANSPORT=http WORLD_PORT=8791 WORLD_BEHIND_SHELL=1 "$NODE" server.mjs >"$S/node.log" 2>&1 & N=$!
+WORLD_TRANSPORT=http WORLD_PORT=8791 WORLD_BEHIND_SHELL=1 "$NODE" node/server.mjs >"$S/node.log" 2>&1 & N=$!
 "$RACKET" screens/main.rkt >"$S/screens.log" 2>&1 & K=$!
 WORLD_PORT=8790 shell/target/debug/loka-shell >"$S/shell.log" 2>&1 & R=$!
 trap 'kill $N $K $R 2>/dev/null' EXIT

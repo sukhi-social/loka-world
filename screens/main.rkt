@@ -385,7 +385,7 @@ CSS
 ;; 選べる道具と、その札。正本は tools.mjs。起きるときに一度だけ node に聞く。
 (define choosable-tools
   (let* ([node (or (env "WORLD_NODE_BIN") (find-executable-path "node") (find-executable-path "node-24"))]
-         [tools (path->string (simplify-path (build-path loka-root "tools.mjs")))]
+         [tools (path->string (simplify-path (build-path loka-root "node" "tools.mjs")))]
          [script (format "import { CHOOSABLE_TOOLS, toolLabel } from ~s; console.log(JSON.stringify(CHOOSABLE_TOOLS.map((n) => [n, toolLabel(n)])));"
                          (string-append "file://" tools))])
     (with-handlers ([exn:fail? (λ (e) (eprintf "screens: 道具の目録を読めなかった: ~a\n" (err-message e)) '())])

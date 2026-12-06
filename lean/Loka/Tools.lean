@@ -1,6 +1,6 @@
 /-
   tools.mjs から作った(lean/gen_tools.py)。手で書き換えない。
-    python3 -I lean/gen_tools.py tools.mjs > lean/Loka/Tools.lean
+    python3 -I lean/gen_tools.py node/tools.mjs > lean/Loka/Tools.lean
 -/
 import Loka.Levels
 

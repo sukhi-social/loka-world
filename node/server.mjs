@@ -346,7 +346,7 @@ ${closing}
       inputSchema: {},
     },
     async () => {
-      const text = await readFile(new URL("./skills/loka-pace/SKILL.md", import.meta.url), "utf8");
+      const text = await readFile(new URL("../skills/loka-pace/SKILL.md", import.meta.url), "utf8");
       return { content: [{ type: "text", text }], structuredContent: { text } };
     },
   );

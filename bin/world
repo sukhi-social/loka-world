@@ -17,4 +17,4 @@ if [ -z "${WORLD_TOKEN:-}" ] && [ -f "$DATA/.token" ]; then
   export WORLD_TOKEN="$(cat "$DATA/.token")"
 fi
 
-exec node "$HERE/server.mjs"
+exec node "$HERE/node/server.mjs"

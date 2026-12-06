@@ -51,7 +51,7 @@ check("日付の形を確かめる", err and "from: YYYY-MM-DD で書く" in t, 
 # 道具の家に中身があるのは、読むだけの道具(L1)だけ(出す道具の検査を素通りしないように)
 import subprocess
 levels = json.loads(subprocess.run([os.environ.get("NODE", "node"), "--input-type=module", "-e",
-    'import { LEVELS } from "./tools.mjs"; console.log(JSON.stringify(LEVELS))'], capture_output=True, text=True, check=True).stdout)
+    'import { LEVELS } from "./node/tools.mjs"; console.log(JSON.stringify(LEVELS))'], capture_output=True, text=True, check=True).stdout)
 hello = json.loads(subprocess.run([os.environ.get("RACKET", "/usr/local/racket/bin/racket"), "rhombus/tool_host.rhm"],
     input="", capture_output=True, text=True, check=True).stdout.splitlines()[0])
 check("道具の家の道具は、どれも L1", hello["ops"] and all(levels.get(op) == 1 for op in hello["ops"]), hello)

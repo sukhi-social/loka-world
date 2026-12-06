@@ -1,4 +1,4 @@
-# loka。Node が MCP と窓口を出し、Ruby が部屋を触る。
+# loka。Node(node/)が MCP と窓口を出し、Ruby(ruby/)が部屋を触る。
 #
 #   箱で焼く:  deploy/release.sh
 #   単体で:    docker build -t loka . && docker run -p 8790:8790 -v loka-data:/data loka
@@ -46,16 +46,17 @@ COPY --from=mruby-build /out/usr/local/bin/loka-sandbox /usr/local/bin/loka-sand
 COPY --from=mruby-build /tmp/mruby-onig-regexp/README.md /usr/share/doc/loka/mruby-onig-regexp-README.md
 COPY --from=mruby-build /tmp/mruby-onig-regexp/onigmo-6.2.0.tar.gz /usr/share/doc/loka/onigmo-6.2.0.tar.gz
 
-WORKDIR /app
+# repo と同じ形で置く:/app/node(Node)の隣に /app/ruby・/app/skills・/app/hako。
+WORKDIR /app/node
 
-COPY package.json package-lock.json ./
+COPY node/package.json node/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-COPY server.mjs paths.mjs ruby.mjs room.mjs state.mjs web.mjs auth.mjs oauth.mjs portal.mjs external.mjs sukhi.mjs sukhi_ear.mjs sukhi_ears.mjs sukhi_social.mjs voice.mjs voice_http.mjs ann_http.mjs sukhi_filter.mjs sukhi_manners.mjs sukhi_text.mjs watch.mjs sukhi_login.mjs zulip.mjs settings.mjs tools.mjs mac.mjs tool-context.mjs flow.mjs catalog.mjs jev.mjs body.mjs outgoing.mjs ./
-COPY ruby ./ruby
-COPY skills ./skills
+COPY node/server.mjs node/paths.mjs node/ruby.mjs node/room.mjs node/state.mjs node/web.mjs node/auth.mjs node/oauth.mjs node/portal.mjs node/external.mjs node/sukhi.mjs node/sukhi_ear.mjs node/sukhi_ears.mjs node/sukhi_social.mjs node/voice.mjs node/voice_http.mjs node/ann_http.mjs node/sukhi_filter.mjs node/sukhi_manners.mjs node/sukhi_text.mjs node/watch.mjs node/sukhi_login.mjs node/zulip.mjs node/settings.mjs node/tools.mjs node/mac.mjs node/tool-context.mjs node/flow.mjs node/catalog.mjs node/jev.mjs node/body.mjs node/outgoing.mjs ./
+COPY ruby /app/ruby
+COPY skills /app/skills
 # 部屋を本当に触る箱(hako)。repo 内の同じパスを local / container で使う。
-COPY hako/lib ./hako/lib
+COPY hako/lib /app/hako/lib
 
 ENV LANG=C.UTF-8 \
     WORLD_TRANSPORT=http \

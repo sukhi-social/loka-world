@@ -6,8 +6,11 @@ Runtime data is kept outside this repository.
 ## Run locally
 
 ```sh
+(cd node && npm ci)   # once
 bin/world
 ```
+
+The Node server and its tests live in `node/`; `ruby/`, `hako/` and `skills/` sit beside it.
 
 By default, local state lives in `$HOME/.shiro/world`. Set `WORLD_DATA` to use another data
 directory. The server listens on `127.0.0.1:8790` unless `WORLD_HOST` or `WORLD_PORT` is set.
@@ -101,7 +104,7 @@ nothing is posted and the reason is returned: sukhi would otherwise accept the "
 an ordinary post. Use `sukhi_post` if a standalone post is what you want.
 What counts is decided by `sukhi_filter.mjs` alone: the author has to be the person themself.
 
-Tests: `node --test` (the clients, the ear and the connect flow run against fake servers).
+Tests: `cd node && node --test` (the clients, the ear and the connect flow run against fake servers).
 
 `sukhi_status` looks at one post (a sukhi URL or a numeric id): who wrote it, its visibility, whether it is a
 reply. A post that is gone and a post this voice cannot see (followers-only, a DM) both come back from sukhi as 404,
@@ -207,7 +210,7 @@ family, and the argument schema of one action. In descriptions, `family_action` 
 means `tool: family, do: action`. `run_flow` and `welcome` cannot be called from a flow. An L5 action (anything that goes outside, like `sukhi`
 `post`) or an L7 action (`mac` `exec`) is not run: it is checked and kept as a draft (`pending`, or `held` if a check stops it), and runs only when the same step is called again
 with `accept: { id, hash }` from the draft's reply (`outgoing.mjs`). Nothing is rolled back: a stopped flow
-returns what ran and why it stopped. The logic lives in `flow.mjs` (`node --test flow.test.mjs`).
+returns what ran and why it stopped. The logic lives in `node/flow.mjs` (`cd node && node --test flow.test.mjs`).
 
 
 ### Waiting (`wait`)

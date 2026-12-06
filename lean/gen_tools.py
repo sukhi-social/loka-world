@@ -1,6 +1,6 @@
 # tools.mjs の LEVELS・FAMILIES・WATCH_EXCLUDED・LEGACY_NAMES・WINDOWS・OPEN_WORLD・CONFIRM_ALWAYS から、
 # Loka/Tools.lean を作る(正本は tools.mjs。rhombus/gen_tools.py と同じ読みかた)。
-#   python3 -I lean/gen_tools.py tools.mjs > lean/Loka/Tools.lean
+#   python3 -I lean/gen_tools.py node/tools.mjs > lean/Loka/Tools.lean
 import re, sys
 
 src = open(sys.argv[1]).read()
@@ -47,7 +47,7 @@ def bool_fn(name, doc, members):
 out = [
     "/-",
     "  tools.mjs から作った(lean/gen_tools.py)。手で書き換えない。",
-    "    python3 -I lean/gen_tools.py tools.mjs > lean/Loka/Tools.lean",
+    "    python3 -I lean/gen_tools.py node/tools.mjs > lean/Loka/Tools.lean",
     "-/",
     "import Loka.Levels",
     "",
