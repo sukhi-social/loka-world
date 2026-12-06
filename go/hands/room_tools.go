@@ -69,11 +69,11 @@ func (b *Box) dispatch(ctx context.Context, tool string, args map[string]any) (a
 		}
 		return nil, fmt.Errorf("pomodoro の do は start / get / stop。もらったのは %q", do)
 	case "diary_write":
-		date := get("date")
-		if date == "" {
-			date = today()
+		date, vis, err := diaryWhere(get("date"), get("visibility"), "private")
+		if err != nil {
+			return nil, err
 		}
-		p, prev, err := b.Write(pathOf("diary", get("visibility"), date+".md"), get("text"), time.Now())
+		p, prev, err := b.Write(pathOf("diary", vis, date+".md"), get("text"), time.Now())
 		if err != nil {
 			return nil, err
 		}
@@ -83,13 +83,9 @@ func (b *Box) dispatch(ctx context.Context, tool string, args map[string]any) (a
 		}
 		return out, nil
 	case "diary_read":
-		date := get("date")
-		if date == "" {
-			date = today()
-		}
-		vis := get("visibility")
-		if vis != "public" && vis != "private" {
-			return nil, fmt.Errorf("visibility: 'public' | 'private' のどれか(例: diary_read({ visibility: \"private\" }))")
+		date, vis, err := diaryWhere(get("date"), get("visibility"), "")
+		if err != nil {
+			return nil, err
 		}
 		text, err := b.Read(pathOf("diary", vis, date+".md"))
 		if err != nil {
@@ -167,6 +163,25 @@ func (b *Box) dispatch(ctx context.Context, tool string, args map[string]any) (a
 		return nil, fmt.Errorf("id %d のやることは、無い。task_list で番号を見て、もう一度", id)
 	}
 	return nil, fmt.Errorf("知らない道具: %s。tools/list で、目録を見て", tool)
+}
+
+// diaryWhere は、日記の置き場所を決める。日付は YYYY-MM-DD、見せかたは public か private だけ。
+// それ以外の字(.. や /)が道に混ざって、diary/ の外へ書くことのないように。
+// defVis は、見せかたを省いたときの既定(空なら、省けない)。
+func diaryWhere(date, vis, defVis string) (string, string, error) {
+	if date == "" {
+		date = today()
+	}
+	if _, err := time.Parse("2006-01-02", date); err != nil {
+		return "", "", fmt.Errorf("date: YYYY-MM-DD の形で(例: %q)。もらったのは %q", today(), date)
+	}
+	if vis == "" {
+		vis = defVis
+	}
+	if vis != "public" && vis != "private" {
+		return "", "", fmt.Errorf("visibility: 'public' | 'private' のどれか(例: diary_read({ visibility: \"private\" }))")
+	}
+	return date, vis, nil
 }
 
 func pathOf(parts ...string) string {

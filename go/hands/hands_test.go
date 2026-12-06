@@ -145,3 +145,25 @@ func TestWaitTruncatedIsNotSatisfied(t *testing.T) {
 		t.Fatalf("満足でない待ちのあとが、走ってしまった: %+v", out.Steps[1])
 	}
 }
+
+// 日記は diary/<public|private>/ の外へ書かない。
+func TestDiaryStaysInDiary(t *testing.T) {
+	b := newTestBox(t)
+	ctx := context.Background()
+	for _, args := range []map[string]any{
+		{"date": "../desk/x", "text": "そと"},
+		{"visibility": "../desk", "text": "そと"},
+		{"date": "2026-12-06/../../desk/x", "text": "そと"},
+	} {
+		if _, err := b.dispatch(ctx, "diary_write", args); err == nil {
+			t.Fatalf("diary の外へ書けてしまった: %v", args)
+		}
+	}
+	out, err := b.dispatch(ctx, "diary_write", map[string]any{"date": "2026-12-06", "text": "きょう"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := out.(map[string]any)["path"]; p != "diary/private/2026-12-06.md" {
+		t.Fatalf("既定は private: %v", p)
+	}
+}
