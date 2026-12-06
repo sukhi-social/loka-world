@@ -8,7 +8,7 @@ package main
 //   - wait … tool の代わりに書く。{seconds} か {tool,args,until,every,timeout}
 //
 // 正直さの作法(docs/two-sights.md):
-//   - 言った秒数より短く切られた待ちは、truncated: true と requested_seconds で伝える
+//   - 言った秒数より短く切られた待ちは、satisfied: false・truncated: true・requested_seconds で伝える(status: "timed_out")
 //   - 時間切れは失敗ではない。status: "timed_out"、satisfied: false
 
 import (
@@ -312,18 +312,23 @@ func doWait(ctx context.Context, step Step, c flowCtx, call toolFunc, remaining 
 		}
 		want = clampN(want, 0, 3600)
 		actual := math.Min(want, remaining())
+		truncated := actual < want
 		if actual > 0 {
 			select {
 			case <-time.After(time.Duration(actual * float64(time.Second))):
 			case <-ctx.Done():
+				truncated = true
 			}
 		}
-		waitMap := map[string]any{"satisfied": true, "polls": 0, "waited_seconds": waited()}
-		if actual < want {
+		// 打ち切りは、満足ではない(lean/Loka/TwoSights.lean の Honest)。
+		waitMap := map[string]any{"satisfied": !truncated, "polls": 0, "waited_seconds": waited()}
+		status := "ok"
+		if truncated {
 			waitMap["truncated"] = true
 			waitMap["requested_seconds"] = math.Round(want*10) / 10
+			status = "timed_out"
 		}
-		return &StepResult{ID: id, Status: "ok", Wait: waitMap}, waited()
+		return &StepResult{ID: id, Status: status, Wait: waitMap}, waited()
 	}
 
 	every := 5.0

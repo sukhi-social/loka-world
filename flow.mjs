@@ -20,7 +20,7 @@
 //                   あれば、every より長いほうに従う(のぞきこまず、道具のペースで待つ)。
 //                   until は when と同じ書きかたで、いま引いた結果は ${id.result} で見える。
 //               時間切れは失敗ではない(status: "timed_out"、${id.wait.satisfied} が false)。
-//               言い伝えた秒数より短く切られた待ちは、truncated: true と requested_seconds で伝える。
+//               言い伝えた秒数より短く切られた待ちは、satisfied: false・truncated: true・requested_seconds で伝える。
 //               止めたいなら on_timeout: "stop"。待てる合計は、流れ全体の持ち時間(budget)まで。
 //
 // 道具を呼ぶ部分(call)は外から渡す。ここは順番と条件と待ちかただけを知っている。
@@ -153,15 +153,17 @@ async function waitStep(step, id, ctx, call, env, remainingMs) {
 
   if (w.tool === undefined) {
     // 言い伝えた秒数より短く切られたなら、それを正直に伝える(誤情報を、流れに置かない)。
+    // 打ち切りは、満足ではない(lean/Loka/TwoSights.lean の Honest)。持ち時間で切られても、呼び手が切れても。
     const wantMs = clamp(w.seconds, 0, MAX_WAIT_SECONDS) * 1000;
     const actualMs = Math.min(wantMs, remainingMs());
     await nap(env, actualMs);
+    const truncated = actualMs < wantMs || Boolean(env.signal?.aborted);
     return {
       wait: {
-        satisfied: true,
+        satisfied: !truncated,
         polls: 0,
         waited_seconds: waited(),
-        ...(actualMs < wantMs ? { truncated: true, requested_seconds: Math.round(wantMs / 100) / 10 } : {}),
+        ...(truncated ? { truncated: true, requested_seconds: Math.round(wantMs / 100) / 10 } : {}),
       },
     };
   }

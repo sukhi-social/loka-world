@@ -209,6 +209,19 @@ test("wait: seconds だけなら、ただ待つ", async () => {
   assert.deepEqual([clock.slept, out.steps[0].wait, out.steps[0].status], [[20000], { satisfied: true, polls: 0, waited_seconds: 20 }, "ok"]);
 });
 
+test("wait: seconds が持ち時間で切られたら、満足とは書かない(truncated)", async () => {
+  const clock = fakeClock();
+  const out = await run(
+    [{ id: "z", wait: { seconds: 300 } }, { id: "go", tool: "echo", when: { ref: "z.wait.satisfied" } }],
+    call,
+    { ...clock, budgetMs: 55_000 },
+  );
+  assert.deepEqual(
+    [clock.slept, out.steps[0].wait, out.steps.map((s) => s.status)],
+    [[55000], { satisfied: false, polls: 0, waited_seconds: 55, truncated: true, requested_seconds: 300 }, ["timed_out", "skipped"]],
+  );
+});
+
 test("wait: 呼び手が切れたら(abort)、そこで待つのをやめる", async () => {
   const ctl = new AbortController();
   const clock = fakeClock();

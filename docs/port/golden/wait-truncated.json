@@ -23,7 +23,7 @@
       "content": [
         {
           "type": "text",
-          "text": "{\n \"ok\": true,\n \"stopped_at\": null,\n \"steps\": [\n  {\n   \"id\": \"w\",\n   \"status\": \"ok\",\n   \"wait\": {\n    \"satisfied\": true,\n    \"polls\": 0,\n    \"waited_seconds\": <number>,\n    \"truncated\": true,\n    \"requested_seconds\": 30\n   }\n  }\n ]\n}\n\nloka_context:\n{\n \"current_time\": {\n  \"iso\": \"<time>\",\n  \"local\": \"2026-12-06 00:23\",\n  \"weekday\": \"日\",\n  \"tz\": \"KST\"\n },\n \"focus_status\": {\n  \"focusing\": false\n },\n \"todos\": [\n  {\n   \"id\": 1,\n   \"content\": \"loka の手触りを確かめる見取り図を一枚描く\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  },\n  {\n   \"id\": 2,\n   \"content\": \"loka 設計レビュー: 気づいた点をまとめる\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  }\n ],\n \"pomodoro\": {\n  \"phase\": \"rest\",\n  \"round\": 1,\n  \"remaining_minutes\": <number>,\n  \"task\": \"loka の手触りを確かめる\",\n  \"message\": \"休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。\"\n },\n \"watches\": {\n  \"active\": 1\n },\n \"observed_at\": \"<time>\"\n}"
+          "text": "{\n \"ok\": true,\n \"stopped_at\": null,\n \"steps\": [\n  {\n   \"id\": \"w\",\n   \"status\": \"timed_out\",\n   \"wait\": {\n    \"satisfied\": false,\n    \"polls\": 0,\n    \"waited_seconds\": <number>,\n    \"truncated\": true,\n    \"requested_seconds\": 30\n   }\n  }\n ]\n}\n\nloka_context:\n{\n \"current_time\": {\n  \"iso\": \"<time>\",\n  \"local\": \"2026-12-06 00:23\",\n  \"weekday\": \"日\",\n  \"tz\": \"KST\"\n },\n \"focus_status\": {\n  \"focusing\": false\n },\n \"todos\": [\n  {\n   \"id\": 1,\n   \"content\": \"loka の手触りを確かめる見取り図を一枚描く\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  },\n  {\n   \"id\": 2,\n   \"content\": \"loka 設計レビュー: 気づいた点をまとめる\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  }\n ],\n \"pomodoro\": {\n  \"phase\": \"rest\",\n  \"round\": 1,\n  \"remaining_minutes\": <number>,\n  \"task\": \"loka の手触りを確かめる\",\n  \"message\": \"休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。\"\n },\n \"watches\": {\n  \"active\": 1\n },\n \"observed_at\": \"<time>\"\n}"
         }
       ],
       "structuredContent": {
@@ -32,9 +32,9 @@
         "steps": [
           {
             "id": "<id>",
-            "status": "ok",
+            "status": "timed_out",
             "wait": {
-              "satisfied": true,
+              "satisfied": false,
               "polls": 0,
               "waited_seconds": "<waited_seconds>",
               "truncated": true,

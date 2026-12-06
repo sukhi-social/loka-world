@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -124,5 +125,23 @@ func TestTaskLifecycle(t *testing.T) {
 	}
 	if !b.LoadTasks()[0].Done {
 		t.Fatal("done must persist")
+	}
+}
+
+// 持ち時間で切られた待ちは、満足とは書かない(lean/Loka/TwoSights.lean の Honest)。
+func TestWaitTruncatedIsNotSatisfied(t *testing.T) {
+	sec := 1.0
+	steps := []Step{
+		{ID: "z", Wait: &WaitSpec{Seconds: &sec}},
+		{ID: "go", Tool: "echo", When: &When{Ref: "z.wait.satisfied"}},
+	}
+	call := func(context.Context, string, map[string]any) (any, error) { return "echoed", nil }
+	out := runFlow(context.Background(), steps, call, 0.05)
+	w := out.Steps[0].Wait
+	if out.Steps[0].Status != "timed_out" || w["satisfied"] != false || w["truncated"] != true || w["requested_seconds"] != 1.0 {
+		t.Fatalf("切られた待ち: %+v", out.Steps[0])
+	}
+	if out.Steps[1].Status != "skipped" {
+		t.Fatalf("満足でない待ちのあとが、走ってしまった: %+v", out.Steps[1])
 	}
 }
