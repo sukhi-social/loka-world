@@ -14,7 +14,6 @@
 ### 置くもの(Ruby、~3.2k 行)
 - `ruby/room.rb` + `state.rb` — 本当に触る手(机・書庫・成果・共有・日記・tasks・focus)
 - `hako/` — 箱(root の下だけのファイルシステムと、その中での console)
-- `ruby/mcp_server.rb`
 
 ### 残るもの
 - `screens/`(Racket)— 人間の窓口。HTTP ごしで、どこにでも付く
@@ -102,7 +101,6 @@ Go への書き換えは、面を描き直す一度きりの機会。Node で直
 
 - **`content: Required`(7 文字の断り)** → 断りは、次の一手を名指す
   (`loka_tools({name:"diary", do:"write"}) で引数の形を見る` と、欠けている欄の名)。
- `sights.mjs` の `withNextCall` が、その形。
 - **`wait {seconds:300}` が 55 秒で切れて `satisfied: true`** → 打ち切りは、打ち切りの印
   (`truncated: true` と、実費の `waited_seconds`)。満たされたと、嘘をつかない。
   (OWASP LLM07:2026 の枠での、誤情報の予防。)

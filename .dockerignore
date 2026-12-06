@@ -9,4 +9,3 @@ state
 cloudflared.yml
 bin
 deploy
-tmp-check.mjs

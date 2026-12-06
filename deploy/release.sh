@@ -16,7 +16,7 @@ HAKO=${WORLD_HAKO:-$HERE/hako}
 echo "→ $SRC へ送る"
 rsync -az --delete \
   --exclude node_modules --exclude room --exclude state \
-  --exclude .token --exclude .env --exclude .data --exclude .git --exclude tmp-check.mjs --exclude hako \
+  --exclude .token --exclude .env --exclude .data --exclude .git --exclude hako \
   "$HERE/" "$BOX:$SRC/"
 
 # Hako ライブラリも repo 内に置き、local と container で同じ相対パスを使う。

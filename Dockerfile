@@ -39,7 +39,6 @@ FROM node:24-bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libreadline8 ruby \
        git python3 build-essential \
-    && gem install mcp --no-document \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=mruby-build /out/usr/local/bin/mruby /usr/local/bin/mruby
