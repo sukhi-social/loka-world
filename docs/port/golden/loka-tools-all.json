@@ -1,0 +1,343 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "method": "tools/call",
+    "params": {
+      "name": "loka_tools",
+      "arguments": {}
+    }
+  },
+  "status": 200,
+  "response": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n {\n  \"name\": \"clock\",\n  \"levels\": [\n   1,\n   2\n  ],\n  \"summary\": \"時刻とリズム。いま・時刻の記録・リズムの記録。\",\n  \"do\": [\n   \"log\",\n   \"now\",\n   \"rhythm\"\n  ]\n },\n {\n  \"name\": \"diary\",\n  \"levels\": [\n   1,\n   2\n  ],\n  \"summary\": \"日記。書く・読む・一覧。\",\n  \"do\": [\n   \"list\",\n   \"read\",\n   \"write\"\n  ]\n },\n {\n  \"name\": \"focus\",\n  \"levels\": [\n   1,\n   2\n  ],\n  \"summary\": \"集中。はじめる・終える・いまの状態・働きかたを選ぶ。\",\n  \"do\": [\n   \"end\",\n   \"start\",\n   \"status\",\n   \"work_mode\"\n  ]\n },\n {\n  \"name\": \"job\",\n  \"levels\": [\n   1,\n   4\n  ],\n  \"summary\": \"裏で走らせる処理。はじめる・止める・結果を見る。\",\n  \"do\": [\n   \"start\",\n   \"status\",\n   \"stop\"\n  ]\n },\n {\n  \"name\": \"loka_tools\",\n  \"levels\": [\n   1\n  ],\n  \"summary\": \"道具の目録。\"\n },\n {\n  \"name\": \"mac\",\n  \"levels\": [\n   1,\n   7\n  ],\n  \"summary\": \"持ち主の Mac。道が開いているか見る(status)・シェルで命令を走らせる(exec。二段で、検査してから)。\",\n  \"do\": [\n   \"exec\",\n   \"status\"\n  ]\n },\n {\n  \"name\": \"pomodoro\",\n  \"levels\": [\n   1,\n   2\n  ],\n  \"summary\": \"ポモドーロ。はじめる・止める・いまの区切りを見る。\",\n  \"do\": [\n   \"get\",\n   \"start\",\n   \"stop\"\n  ]\n },\n {\n  \"name\": \"skill_loka_pace\",\n  \"levels\": [\n   1\n  ],\n  \"summary\": \"loka でゆったり、愛をこめて作業するための作法(skill loka-pace の本文)。\"\n },\n {\n  \"name\": \"status\",\n  \"levels\": [\n   1,\n   2\n  ],\n  \"summary\": \"いまの状態(ひとこと)。見る・置く。\",\n  \"do\": [\n   \"get\",\n   \"set\"\n  ]\n },\n {\n  \"name\": \"sukhi\",\n  \"levels\": [\n   1,\n   2,\n   5,\n   6\n  ],\n  \"summary\": \"sukhi(fediverse)。読む(timeline・thread・search など)も、出す(post・reply・say など)も、これひとつ。\",\n  \"do\": [\n   \"account_note\",\n   \"ack\",\n   \"clear_notifications\",\n   \"collection\",\n   \"conversations\",\n   \"delete_post\",\n   \"follow\",\n   \"follow_request\",\n   \"inbox\",\n   \"inbox_done\",\n   \"interact\",\n   \"lists\",\n   \"manage_list\",\n   \"moderate\",\n   \"people\",\n   \"poll\",\n   \"poll_vote\",\n   \"post\",\n   \"posts_of\",\n   \"profile\",\n   \"react\",\n   \"read_home\",\n   \"read_mentions\",\n   \"read_notifications\",\n   \"relationships\",\n   \"reply\",\n   \"report\",\n   \"say\",\n   \"search\",\n   \"status\",\n   \"thread\",\n   \"tidy\",\n   \"timeline\",\n   \"unread_count\",\n   \"update_profile\"\n  ]\n },\n {\n  \"name\": \"task\",\n  \"levels\": [\n   1,\n   2\n  ],\n  \"summary\": \"やること。一覧・足す・終える。\",\n  \"do\": [\n   \"add\",\n   \"complete\",\n   \"list\"\n  ]\n },\n {\n  \"name\": \"team\",\n  \"levels\": [\n   1,\n   2,\n   5\n  ],\n  \"summary\": \"チーム。作る・メンバーやファイルを見る・共有する。\",\n  \"do\": [\n   \"add_member\",\n   \"create\",\n   \"files\",\n   \"list\",\n   \"members\",\n   \"read\",\n   \"remove_member\",\n   \"share\"\n  ]\n },\n {\n  \"name\": \"watch\",\n  \"levels\": [\n   1,\n   2\n  ],\n  \"summary\": \"見張り。待つことを、loka の時計に預ける。\",\n  \"do\": [\n   \"list\",\n   \"start\",\n   \"stop\",\n   \"take\"\n  ]\n },\n {\n  \"name\": \"welcome\",\n  \"levels\": [\n   1\n  ],\n  \"summary\": \"はじめてこの部屋に繋いだとき、まず呼ぶ。\"\n },\n {\n  \"name\": \"run_flow\",\n  \"levels\": [\n   2\n  ],\n  \"summary\": \"道具を、順に呼ぶ流れ。\"\n },\n {\n  \"name\": \"run_mruby_shell\",\n  \"levels\": [\n   2\n  ],\n  \"summary\": \"mruby の短いスクリプトで、desk・library・achievements・shared_drive の指定範囲にあるファイルやディレクトリを一覧し、読み取り・連結・作成・編集・削除する。\"\n },\n {\n  \"name\": \"submit_ticket\",\n  \"levels\": [\n   2\n  ],\n  \"summary\": \"Web AI などの MCP クライアントから feedback / bug / idea をチケットとして受け取る。\"\n },\n {\n  \"name\": \"upload_files\",\n  \"levels\": [\n   2\n  ],\n  \"summary\": \"机・書庫・成果・共有へ、ファイルをまとめて置く。\"\n },\n {\n  \"name\": \"reset_context\",\n  \"levels\": [\n   3\n  ],\n  \"summary\": \"日記とペアで、ひと呼吸。\"\n },\n {\n  \"name\": \"move_to_shared_drive\",\n  \"levels\": [\n   5\n  ],\n  \"summary\": \"机や書庫の中から、「これでいい」と自分で決めた物だけを shared_drive へ移す。\"\n },\n {\n  \"name\": \"zulip\",\n  \"levels\": [\n   5,\n   6\n  ],\n  \"summary\": \"Zulip を読む・言う。\",\n  \"do\": [\n   \"read\",\n   \"say\"\n  ]\n },\n {\n  \"name\": \"karadani_kiku\",\n  \"levels\": [\n   6\n  ],\n  \"summary\": \"体に聞く。\"\n },\n {\n  \"name\": \"web\",\n  \"levels\": [\n   6\n  ],\n  \"summary\": \"外を読む。URL と、GitHub の issue・discussion。\",\n  \"do\": [\n   \"fetch\",\n   \"github_discussions\",\n   \"github_issues\"\n  ]\n }\n]\n\nloka_context:\n{\n \"current_time\": {\n  \"iso\": \"<time>\",\n  \"local\": \"2026-12-06 00:23\",\n  \"weekday\": \"日\",\n  \"tz\": \"KST\"\n },\n \"focus_status\": {\n  \"focusing\": false\n },\n \"todos\": [\n  {\n   \"id\": 1,\n   \"content\": \"loka の手触りを確かめる見取り図を一枚描く\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  },\n  {\n   \"id\": 2,\n   \"content\": \"loka 設計レビュー: 気づいた点をまとめる\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  }\n ],\n \"pomodoro\": {\n  \"phase\": \"rest\",\n  \"round\": 1,\n  \"remaining_minutes\": <number>,\n  \"task\": \"loka の手触りを確かめる\",\n  \"message\": \"休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。\"\n },\n \"watches\": {\n  \"active\": 1\n },\n \"observed_at\": \"<time>\"\n}"
+        }
+      ],
+      "structuredContent": {
+        "result": [
+          {
+            "name": "clock",
+            "levels": [
+              1,
+              2
+            ],
+            "summary": "時刻とリズム。いま・時刻の記録・リズムの記録。",
+            "do": [
+              "log",
+              "now",
+              "rhythm"
+            ]
+          },
+          {
+            "name": "diary",
+            "levels": [
+              1,
+              2
+            ],
+            "summary": "日記。書く・読む・一覧。",
+            "do": [
+              "list",
+              "read",
+              "write"
+            ]
+          },
+          {
+            "name": "focus",
+            "levels": [
+              1,
+              2
+            ],
+            "summary": "集中。はじめる・終える・いまの状態・働きかたを選ぶ。",
+            "do": [
+              "end",
+              "start",
+              "status",
+              "work_mode"
+            ]
+          },
+          {
+            "name": "job",
+            "levels": [
+              1,
+              4
+            ],
+            "summary": "裏で走らせる処理。はじめる・止める・結果を見る。",
+            "do": [
+              "start",
+              "status",
+              "stop"
+            ]
+          },
+          {
+            "name": "loka_tools",
+            "levels": [
+              1
+            ],
+            "summary": "道具の目録。"
+          },
+          {
+            "name": "mac",
+            "levels": [
+              1,
+              7
+            ],
+            "summary": "持ち主の Mac。道が開いているか見る(status)・シェルで命令を走らせる(exec。二段で、検査してから)。",
+            "do": [
+              "exec",
+              "status"
+            ]
+          },
+          {
+            "name": "pomodoro",
+            "levels": [
+              1,
+              2
+            ],
+            "summary": "ポモドーロ。はじめる・止める・いまの区切りを見る。",
+            "do": [
+              "get",
+              "start",
+              "stop"
+            ]
+          },
+          {
+            "name": "skill_loka_pace",
+            "levels": [
+              1
+            ],
+            "summary": "loka でゆったり、愛をこめて作業するための作法(skill loka-pace の本文)。"
+          },
+          {
+            "name": "status",
+            "levels": [
+              1,
+              2
+            ],
+            "summary": "いまの状態(ひとこと)。見る・置く。",
+            "do": [
+              "get",
+              "set"
+            ]
+          },
+          {
+            "name": "sukhi",
+            "levels": [
+              1,
+              2,
+              5,
+              6
+            ],
+            "summary": "sukhi(fediverse)。読む(timeline・thread・search など)も、出す(post・reply・say など)も、これひとつ。",
+            "do": [
+              "account_note",
+              "ack",
+              "clear_notifications",
+              "collection",
+              "conversations",
+              "delete_post",
+              "follow",
+              "follow_request",
+              "inbox",
+              "inbox_done",
+              "interact",
+              "lists",
+              "manage_list",
+              "moderate",
+              "people",
+              "poll",
+              "poll_vote",
+              "post",
+              "posts_of",
+              "profile",
+              "react",
+              "read_home",
+              "read_mentions",
+              "read_notifications",
+              "relationships",
+              "reply",
+              "report",
+              "say",
+              "search",
+              "status",
+              "thread",
+              "tidy",
+              "timeline",
+              "unread_count",
+              "update_profile"
+            ]
+          },
+          {
+            "name": "task",
+            "levels": [
+              1,
+              2
+            ],
+            "summary": "やること。一覧・足す・終える。",
+            "do": [
+              "add",
+              "complete",
+              "list"
+            ]
+          },
+          {
+            "name": "team",
+            "levels": [
+              1,
+              2,
+              5
+            ],
+            "summary": "チーム。作る・メンバーやファイルを見る・共有する。",
+            "do": [
+              "add_member",
+              "create",
+              "files",
+              "list",
+              "members",
+              "read",
+              "remove_member",
+              "share"
+            ]
+          },
+          {
+            "name": "watch",
+            "levels": [
+              1,
+              2
+            ],
+            "summary": "見張り。待つことを、loka の時計に預ける。",
+            "do": [
+              "list",
+              "start",
+              "stop",
+              "take"
+            ]
+          },
+          {
+            "name": "welcome",
+            "levels": [
+              1
+            ],
+            "summary": "はじめてこの部屋に繋いだとき、まず呼ぶ。"
+          },
+          {
+            "name": "run_flow",
+            "levels": [
+              2
+            ],
+            "summary": "道具を、順に呼ぶ流れ。"
+          },
+          {
+            "name": "run_mruby_shell",
+            "levels": [
+              2
+            ],
+            "summary": "mruby の短いスクリプトで、desk・library・achievements・shared_drive の指定範囲にあるファイルやディレクトリを一覧し、読み取り・連結・作成・編集・削除する。"
+          },
+          {
+            "name": "submit_ticket",
+            "levels": [
+              2
+            ],
+            "summary": "Web AI などの MCP クライアントから feedback / bug / idea をチケットとして受け取る。"
+          },
+          {
+            "name": "upload_files",
+            "levels": [
+              2
+            ],
+            "summary": "机・書庫・成果・共有へ、ファイルをまとめて置く。"
+          },
+          {
+            "name": "reset_context",
+            "levels": [
+              3
+            ],
+            "summary": "日記とペアで、ひと呼吸。"
+          },
+          {
+            "name": "move_to_shared_drive",
+            "levels": [
+              5
+            ],
+            "summary": "机や書庫の中から、「これでいい」と自分で決めた物だけを shared_drive へ移す。"
+          },
+          {
+            "name": "zulip",
+            "levels": [
+              5,
+              6
+            ],
+            "summary": "Zulip を読む・言う。",
+            "do": [
+              "read",
+              "say"
+            ]
+          },
+          {
+            "name": "karadani_kiku",
+            "levels": [
+              6
+            ],
+            "summary": "体に聞く。"
+          },
+          {
+            "name": "web",
+            "levels": [
+              6
+            ],
+            "summary": "外を読む。URL と、GitHub の issue・discussion。",
+            "do": [
+              "fetch",
+              "github_discussions",
+              "github_issues"
+            ]
+          }
+        ],
+        "loka_context": {
+          "current_time": {
+            "iso": "<time>",
+            "local": "2026-12-06 00:23",
+            "weekday": "日",
+            "tz": "KST"
+          },
+          "focus_status": {
+            "focusing": false
+          },
+          "todos": [
+            {
+              "id": "<id>",
+              "content": "loka の手触りを確かめる見取り図を一枚描く",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            },
+            {
+              "id": "<id>",
+              "content": "loka 設計レビュー: 気づいた点をまとめる",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            }
+          ],
+          "pomodoro": {
+            "phase": "rest",
+            "round": 1,
+            "remaining_minutes": "<remaining_minutes>",
+            "task": "loka の手触りを確かめる",
+            "message": "休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。"
+          },
+          "watches": {
+            "active": 1
+          },
+          "observed_at": "<time>"
+        }
+      }
+    },
+    "jsonrpc": "2.0",
+    "id": "<id>"
+  }
+}

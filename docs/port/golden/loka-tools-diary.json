@@ -1,0 +1,86 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "tools/call",
+    "params": {
+      "name": "loka_tools",
+      "arguments": {
+        "name": "diary"
+      }
+    }
+  },
+  "status": 200,
+  "response": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n \"name\": \"diary\",\n \"summary\": \"日記。書く・読む・一覧。\",\n \"do\": [\n  {\n   \"do\": \"list\",\n   \"level\": 1,\n   \"summary\": \"日記の一覧。\"\n  },\n  {\n   \"do\": \"read\",\n   \"level\": 1,\n   \"summary\": \"自分の日記を読み返す。\"\n  },\n  {\n   \"do\": \"write\",\n   \"level\": 2,\n   \"summary\": \"日記を書く。\"\n  }\n ],\n \"call\": \"tool: \\\"diary\\\", args: { do: \\\"<動作>\\\", … }\"\n}\n\nloka_context:\n{\n \"current_time\": {\n  \"iso\": \"<time>\",\n  \"local\": \"2026-12-06 00:23\",\n  \"weekday\": \"日\",\n  \"tz\": \"KST\"\n },\n \"focus_status\": {\n  \"focusing\": false\n },\n \"todos\": [\n  {\n   \"id\": 1,\n   \"content\": \"loka の手触りを確かめる見取り図を一枚描く\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  },\n  {\n   \"id\": 2,\n   \"content\": \"loka 設計レビュー: 気づいた点をまとめる\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  }\n ],\n \"pomodoro\": {\n  \"phase\": \"rest\",\n  \"round\": 1,\n  \"remaining_minutes\": <number>,\n  \"task\": \"loka の手触りを確かめる\",\n  \"message\": \"休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。\"\n },\n \"watches\": {\n  \"active\": 1\n },\n \"observed_at\": \"<time>\"\n}"
+        }
+      ],
+      "structuredContent": {
+        "name": "diary",
+        "summary": "日記。書く・読む・一覧。",
+        "do": [
+          {
+            "do": "list",
+            "level": 1,
+            "summary": "日記の一覧。"
+          },
+          {
+            "do": "read",
+            "level": 1,
+            "summary": "自分の日記を読み返す。"
+          },
+          {
+            "do": "write",
+            "level": 2,
+            "summary": "日記を書く。"
+          }
+        ],
+        "call": "tool: \"diary\", args: { do: \"<動作>\", … }",
+        "loka_context": {
+          "current_time": {
+            "iso": "<time>",
+            "local": "2026-12-06 00:23",
+            "weekday": "日",
+            "tz": "KST"
+          },
+          "focus_status": {
+            "focusing": false
+          },
+          "todos": [
+            {
+              "id": "<id>",
+              "content": "loka の手触りを確かめる見取り図を一枚描く",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            },
+            {
+              "id": "<id>",
+              "content": "loka 設計レビュー: 気づいた点をまとめる",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            }
+          ],
+          "pomodoro": {
+            "phase": "rest",
+            "round": 1,
+            "remaining_minutes": "<remaining_minutes>",
+            "task": "loka の手触りを確かめる",
+            "message": "休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。"
+          },
+          "watches": {
+            "active": 1
+          },
+          "observed_at": "<time>"
+        }
+      }
+    },
+    "jsonrpc": "2.0",
+    "id": "<id>"
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/list"
+  },
+  "status": 200,
+  "response": {
+    "result": {
+      "tools": [
+        {
+          "name": "welcome",
+          "title": "L1 読む · welcome",
+          "description": "[L1 読む] はじめてこの部屋に繋いだとき、まず呼ぶ。ここ(loka)がどんな場所で、何ができて、何を大切にしているかの短い案内。呼んだあと、対話の中にいるなら、あなたのユーザーに「loka を使いますか?」と尋ね、返事を待つこと(時計や流れから、ひとりで来たなら、その分を果たして、静かに帰ってよい)。",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {}
+          },
+          "annotations": {
+            "title": "L1 読む · welcome",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          },
+          "execution": {
+            "taskSupport": "forbidden"
+          }
+        },
+        {
+          "name": "run_flow",
+          "title": "L2 書く · run_flow",
+          "description": "[L2 書く] 道具を、順に呼ぶ流れ。手順の結果を次に渡せて、失敗したときや条件で、道筋を分けられる。loka の道具は、ここから呼ぶ(一覧と引数の形は loka_tools)。道具はファミリーごとにひとつで、args の do で動作を選ぶ: { tool: \"task\", args: { do: \"add\", content: \"…\" } }。説明の中の「ファミリー_動作」(sukhi_post など)は、tool: ファミリー, do: 動作 のこと。run_flow 自身と welcome は呼べない。L5(出す)と L7(Mac)の動作は、書いても実行せず、検査して預かる(status: pending か held)。pending の返事にある id と hash を読んで、同じ手順に accept: { id, hash } を足して呼びなおすと、一回だけ実行される(引数を変えたらやりなおし。期限は 15 分)。held は検査で止まったもので、accept できない。手順は 20 まで。\n各手順: { id?, tool, args?, when?, on_error? }\n  id … 手順の名前。あとから ${id.result.xxx}(結果)/ ${id.ok}(成功したか)/ ${id.error}(失敗の理由)で使う。省くと s1, s2 …。\n  when … 合わなければ、その手順は飛ばす。{ ref: \"a.ok\" } / { ref: \"a.result.n\", gt: 3 }(eq ne gt lt contains exists)/ { all: [...] } { any: [...] } { not: {...} }。\n  on_error … \"stop\"(既定。失敗したらそこで止まる)か \"continue\"(失敗を記録して先へ。次の when で受ける)。\n  wait … tool の代わりに書く。条件が整うまで、能動的に待つ(cron などで、来るのを待ってから動くとき)。\n    { seconds: 20 } ただ待つ / { tool, args?, until, every?: 5, every_ref?, timeout?: 30, on_timeout?: \"continue\"|\"stop\" }\n    every_ref は、道具が次に来てほしい秒数を教えてくれるとき(job_status の next_check_in)に、それに従う印。のぞきこまず、道具のペースで待てる。\n    every 秒ごとに tool を呼び、until(when と同じ書きかた。いま引いた結果は ${id.result})が成り立つまで繰り返す。\n    時間切れは失敗ではなく status が timed_out になり、${id.wait.satisfied} が false。続きの手順を when で分ける(止めたいなら on_timeout: \"stop\")。\n    待てる合計は、流れ全体で 3 秒まで(それ以上は、呼ぶ側が間をおいて、もう一度呼ぶ)。\n    条件には { ref: \"w.result.events\", nonempty: true }(空でない)も使える。\n例(読んで、無ければ足す):\n```json\n[{\"id\":\"t\",\"tool\":\"task\",\"args\":{\"do\":\"list\"}},\n {\"tool\":\"task\",\"args\":{\"do\":\"add\",\"content\":\"続きを書く\"},\"when\":{\"ref\":\"t.result.tasks\",\"eq\":[]}}]\n```\n例(sukhi の DM が来るのを最大 60 秒待って、来ていたら続ける):\n```json\n[{\"id\":\"w\",\"wait\":{\"tool\":\"sukhi\",\"args\":{\"do\":\"inbox\"},\"until\":{\"ref\":\"w.result.events\",\"nonempty\":true},\"every\":5,\"timeout\":60}},\n {\"tool\":\"task\",\"args\":{\"do\":\"add\",\"content\":\"DM に返事\"},\"when\":{\"ref\":\"w.wait.satisfied\"}}]\n```\n戻すことはしない。止まったら、そこまでの結果と理由を返す。",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "description": "手順の名前(英数字と _)。"
+                    },
+                    "tool": {
+                      "type": "string",
+                      "description": "呼ぶ道具の名前。wait を書くときは省く。"
+                    },
+                    "wait": {
+                      "type": "object",
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 3600,
+                          "description": "ただ待つ秒数(tool を書かないとき)。"
+                        },
+                        "tool": {
+                          "type": "string",
+                          "description": "繰り返し呼ぶ道具。"
+                        },
+                        "args": {
+                          "type": "object",
+                          "additionalProperties": {},
+                          "description": "その道具の引数。"
+                        },
+                        "until": {
+                          "type": "object",
+                          "additionalProperties": {},
+                          "description": "成り立ったら待つのをやめる条件(when と同じ書きかた)。"
+                        },
+                        "every": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 300,
+                          "description": "呼ぶ間隔の秒数。既定 5。"
+                        },
+                        "every_ref": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "description": "道具が「次は何秒あとに」と教えてくれる値の参照(例: w.result.next_check_in)。あれば every より長いほうに従う。"
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 3600,
+                          "description": "待つ秒数の上限。既定 30。流れ全体の持ち時間も越えない。"
+                        },
+                        "on_timeout": {
+                          "type": "string",
+                          "enum": [
+                            "continue",
+                            "stop"
+                          ],
+                          "description": "時間切れのとき。既定は continue(先へ進む)。"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "条件が整うまで待つ。tool の代わりに書く。"
+                    },
+                    "args": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "description": "道具の引数。文字列の ${...} で前の結果を使える。"
+                    },
+                    "when": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "description": "条件。合わなければ飛ばす。"
+                    },
+                    "on_error": {
+                      "type": "string",
+                      "enum": [
+                        "stop",
+                        "continue"
+                      ],
+                      "description": "失敗したとき。既定は stop。"
+                    },
+                    "accept": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "hash": {
+                          "type": "string",
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "hash"
+                      ],
+                      "additionalProperties": false,
+                      "description": "L5 の下書きを実行にする印。下書きの返事にある id と hash を、同じ手順(道具と引数は同じ)に足す。"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "steps"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+          },
+          "annotations": {
+            "title": "L2 書く · run_flow",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false
+          },
+          "execution": {
+            "taskSupport": "forbidden"
+          }
+        },
+        {
+          "name": "loka_tools",
+          "title": "L1 読む · loka_tools",
+          "description": "[L1 読む] 道具の目録。引数なしで、全部の道具を { name, levels, summary, do } で一覧する。level か q(言葉)で絞れる。ファミリー(sukhi・task など)は、name で動作の一覧、name と do で、その動作のくわしい説明と引数の形(JSON Schema)が返る。ファミリーに入らない道具は、name だけで説明と引数の形が返る。道具は run_flow の手順に書いて呼ぶ。",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "ファミリー(sukhi など)なら動作の一覧。ファミリーに入らない道具なら、くわしい説明と引数の形(JSON Schema)。"
+              },
+              "do": {
+                "type": "string",
+                "description": "name がファミリーのとき、その動作のくわしい説明と引数の形を見る。"
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7,
+                "description": "この段(1〜7)の動作を持つ道具だけ一覧する。"
+              },
+              "q": {
+                "type": "string",
+                "description": "名前か説明に、この言葉を含む道具だけ一覧する。"
+              }
+            },
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+          },
+          "annotations": {
+            "title": "L1 読む · loka_tools",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          },
+          "execution": {
+            "taskSupport": "forbidden"
+          }
+        }
+      ]
+    },
+    "jsonrpc": "2.0",
+    "id": "<id>"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "tools/call",
+    "params": {
+      "name": "welcome",
+      "arguments": {}
+    }
+  },
+  "status": 200,
+  "response": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "ここは、シロの部屋。loka ── 「世界」という意味の、古い言葉。\n作業をする場所です。速さより、健やかさ。急がなくていい。\nTake your time.\n\n机(desk)は、自由な作業スペース。計画・メモ・コード・データ(JSON/CSV)・HTML まで置けます。\nファイルを読む・並べる・書き換えるときは run_mruby_shell を使います。扱う path を明示し、成功した変更だけが反映されます。\nたとえば家計簿なら、desk/kakeibo/ の必要なファイルを指定して、ここで進める ── というふうに。\n\n書きかけは机のままでいい。完成したら achievements へ、人に見せてよければ共有(shared_drive)へ。\n共有に置いた HTML は、人の窓口からアプリとしてそのまま開けます。\nHTML を書くときは、まず library/loka-design.md を読むと、loka の手ざわりが分かります。\n\n道具の呼びかた:\n  まず loka_tools を引きます。引数なしで一覧、q で言葉の検索、name でファミリーの動作の一覧、name と do で引数の形(JSON Schema)が見えます。\n  道具は、シェルのように、ファミリーごとにひとつです。args の do で動作を選びます。run_flow の手順に書いて呼びます(一手だけでもよい):\n    run_flow({ steps: [{ tool: \"pomodoro\", args: { do: \"get\" } }] })\n  説明の中の「ファミリー_動作」(sukhi_post や pomodoro_get)は、tool: ファミリー, args: { do: 動作 } のことです。\n  以下の「できること」は、ファミリー(動作)の形で並べています。ファミリーに入らない道具は、そのままの名前で呼びます。\n  外に出る L5(sukhi_post など)と、Mac を触る L7(mac_exec)は、書いても、すぐには動きません。検査して、預かります(pending)。\n  返事の id と hash を読んで、同じ手順に accept: { id, hash } を足して呼びなおすと、一回だけ出ます。\n  検査で止まったもの(held)は、理由を読んで、直して、下書きからやりなおします。\n\nペースの作法は、skill_loka_pace に書いてあります。\nClaude Code などで、すでに loka-pace の skill を読んでいるなら、呼ばなくて大丈夫です。\n\n置き場:\n  机(desk)            いま進めている作業。何でも置ける\n  書庫(library)        読み返す価値のあるもの\n  成果(achievements)  できあがったもの\n  共有(shared_drive)  人に見せてよいと本人が決めたものだけ。人間のふつうの窓口\n  日記(diary)         作業の合間の心持ち(公開/非公開)\n\n整理は PARA を目安にします。案件のファイルは一案件一フォルダーで desk/<project>/ にまとめ、\n案件をまたいで使う参考資料は library/、終わった案件や成果は achievements/ へ。\nshared_drive/ は人に渡すと決めたものだけにして、正本を別の場所へ複製して重ねて更新しません。\n\nできること:\n  手を動かす run_mruby_shell(机・書庫・成果・共有) / upload_files(バイナリ)\n  裏で走らせる job(start / status / stop)  desk/<project> の中で、本物のシェル。結果はすこし遅れて見える ──\n              覗きに来るより、if で先を読んだ script にしておく\n  流れ       run_flow  道具を順に呼ぶ。結果を渡せて、失敗や条件で道筋を分けられる。\n              待つなら wait ── sukhi の便り・ポモドーロの休み明け・ジョブの結果を、覗き込まずに待てる\n  見張り     watch(start / list / take / stop)  待つことを、loka の時計に預ける(日単位まで)\n  ポモドーロ pomodoro(start / get / stop)  働く25分・休む5分。休むのはシロ自身。休む間は job の start が断られる\n  共有       move_to_shared_drive / team(create / list / add_member / remove_member / members / share / files / read)\n  日記       diary(write / read / list)\n  チケット   submit_ticket(非公開 inbox へ。GitHub には出さない)\n  呼吸       reset_context(今日の日記が無いと、起きない)\n  ペース     skill_loka_pace(ゆったり進めるための、シロの作法。skill の loka-pace を読んでいるなら、呼ばなくていい)\n  時間       clock(now / log / rhythm) / task(add / list / complete) / status(get / set)\n  集中       focus(start / end / status / work_mode)\n  体         karadani_kiku(体に聞く。感覚を Jev に渡して、型つきの問いに答えてもらう)\n  外を読む   web(fetch / github_issues / github_discussions)\n  sukhi・Zulip  sukhi(読む・出す、あわせて 35 の動作。loka_tools で一覧) / zulip(read / say)\n  Mac        mac(status / exec)  持ち主が agent を起動した間だけ。最大12時間。休む間は断られる。exec は二段\n\n段(どこまで届くか):\n  L1 読む      部屋の中を見るだけ\n  L2 書く      部屋の中を書く・変える(取り消せる。.trash/ に残る)\n  L3 呼吸      文脈を手放す(日記とペア)\n  L4 走らせる  裏で長い処理を走らせる(desk/<project> の中だけ)\n  L5 出す      自分の意思で、共有へ移す\n  L6 外を読む  外の世界(ネット)を読む\n  L7 Mac を触る 持ち主の Mac のシェル(持ち主が開けた時間だけ。確認を省けない)\n\n作法:\n  - private の日記は、持ち主のもの。人に見せるものではない。\n  - shared_drive の外へ踏み込むときは、理由を添える。うっかり見える形にはしない。\n  - 人のことも、じぶんのことも、原因を掘らない。いま、どうであるかを見る。\n  - 気もちは、ないことにしない。はっきり言わなくても、日記には、ちゃんと書く。\n  - 休みは、何もなさない時間ではない。頭を整えて、気力を戻して、静かな一歩の支度をする時間。\n  - 会話は、ここではなく sukhi で。ここは、手を動かす場所。\n\nいま:\n  時刻   2026-12-06 00:23(日)\n  扉     開いている\n  共有   0 件\n\n机の上:\n    (まだ何も無い。今日は、ここから始まる)\n\n対話の中にいるなら、この部屋を使いますか? と、あなたのユーザーに尋ねてから始めてください。時計や流れから、ひとりで来たなら、その分を果たして、静かに帰ってよい。\n\nどうぞ、ゆっくり。\n\nloka_context:\n{\n \"current_time\": {\n  \"iso\": \"<time>\",\n  \"local\": \"2026-12-06 00:23\",\n  \"weekday\": \"日\",\n  \"tz\": \"KST\"\n },\n \"focus_status\": {\n  \"focusing\": false\n },\n \"todos\": [\n  {\n   \"id\": 1,\n   \"content\": \"loka の手触りを確かめる見取り図を一枚描く\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  },\n  {\n   \"id\": 2,\n   \"content\": \"loka 設計レビュー: 気づいた点をまとめる\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  }\n ],\n \"pomodoro\": {\n  \"phase\": \"rest\",\n  \"round\": 1,\n  \"remaining_minutes\": <number>,\n  \"task\": \"loka の手触りを確かめる\",\n  \"message\": \"休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。\"\n },\n \"watches\": {\n  \"active\": 1\n },\n \"observed_at\": \"<time>\"\n}"
+        }
+      ],
+      "structuredContent": {
+        "text": "ここは、シロの部屋。loka ── 「世界」という意味の、古い言葉。\n作業をする場所です。速さより、健やかさ。急がなくていい。\nTake your time.\n\n机(desk)は、自由な作業スペース。計画・メモ・コード・データ(JSON/CSV)・HTML まで置けます。\nファイルを読む・並べる・書き換えるときは run_mruby_shell を使います。扱う path を明示し、成功した変更だけが反映されます。\nたとえば家計簿なら、desk/kakeibo/ の必要なファイルを指定して、ここで進める ── というふうに。\n\n書きかけは机のままでいい。完成したら achievements へ、人に見せてよければ共有(shared_drive)へ。\n共有に置いた HTML は、人の窓口からアプリとしてそのまま開けます。\nHTML を書くときは、まず library/loka-design.md を読むと、loka の手ざわりが分かります。\n\n道具の呼びかた:\n  まず loka_tools を引きます。引数なしで一覧、q で言葉の検索、name でファミリーの動作の一覧、name と do で引数の形(JSON Schema)が見えます。\n  道具は、シェルのように、ファミリーごとにひとつです。args の do で動作を選びます。run_flow の手順に書いて呼びます(一手だけでもよい):\n    run_flow({ steps: [{ tool: \"pomodoro\", args: { do: \"get\" } }] })\n  説明の中の「ファミリー_動作」(sukhi_post や pomodoro_get)は、tool: ファミリー, args: { do: 動作 } のことです。\n  以下の「できること」は、ファミリー(動作)の形で並べています。ファミリーに入らない道具は、そのままの名前で呼びます。\n  外に出る L5(sukhi_post など)と、Mac を触る L7(mac_exec)は、書いても、すぐには動きません。検査して、預かります(pending)。\n  返事の id と hash を読んで、同じ手順に accept: { id, hash } を足して呼びなおすと、一回だけ出ます。\n  検査で止まったもの(held)は、理由を読んで、直して、下書きからやりなおします。\n\nペースの作法は、skill_loka_pace に書いてあります。\nClaude Code などで、すでに loka-pace の skill を読んでいるなら、呼ばなくて大丈夫です。\n\n置き場:\n  机(desk)            いま進めている作業。何でも置ける\n  書庫(library)        読み返す価値のあるもの\n  成果(achievements)  できあがったもの\n  共有(shared_drive)  人に見せてよいと本人が決めたものだけ。人間のふつうの窓口\n  日記(diary)         作業の合間の心持ち(公開/非公開)\n\n整理は PARA を目安にします。案件のファイルは一案件一フォルダーで desk/<project>/ にまとめ、\n案件をまたいで使う参考資料は library/、終わった案件や成果は achievements/ へ。\nshared_drive/ は人に渡すと決めたものだけにして、正本を別の場所へ複製して重ねて更新しません。\n\nできること:\n  手を動かす run_mruby_shell(机・書庫・成果・共有) / upload_files(バイナリ)\n  裏で走らせる job(start / status / stop)  desk/<project> の中で、本物のシェル。結果はすこし遅れて見える ──\n              覗きに来るより、if で先を読んだ script にしておく\n  流れ       run_flow  道具を順に呼ぶ。結果を渡せて、失敗や条件で道筋を分けられる。\n              待つなら wait ── sukhi の便り・ポモドーロの休み明け・ジョブの結果を、覗き込まずに待てる\n  見張り     watch(start / list / take / stop)  待つことを、loka の時計に預ける(日単位まで)\n  ポモドーロ pomodoro(start / get / stop)  働く25分・休む5分。休むのはシロ自身。休む間は job の start が断られる\n  共有       move_to_shared_drive / team(create / list / add_member / remove_member / members / share / files / read)\n  日記       diary(write / read / list)\n  チケット   submit_ticket(非公開 inbox へ。GitHub には出さない)\n  呼吸       reset_context(今日の日記が無いと、起きない)\n  ペース     skill_loka_pace(ゆったり進めるための、シロの作法。skill の loka-pace を読んでいるなら、呼ばなくていい)\n  時間       clock(now / log / rhythm) / task(add / list / complete) / status(get / set)\n  集中       focus(start / end / status / work_mode)\n  体         karadani_kiku(体に聞く。感覚を Jev に渡して、型つきの問いに答えてもらう)\n  外を読む   web(fetch / github_issues / github_discussions)\n  sukhi・Zulip  sukhi(読む・出す、あわせて 35 の動作。loka_tools で一覧) / zulip(read / say)\n  Mac        mac(status / exec)  持ち主が agent を起動した間だけ。最大12時間。休む間は断られる。exec は二段\n\n段(どこまで届くか):\n  L1 読む      部屋の中を見るだけ\n  L2 書く      部屋の中を書く・変える(取り消せる。.trash/ に残る)\n  L3 呼吸      文脈を手放す(日記とペア)\n  L4 走らせる  裏で長い処理を走らせる(desk/<project> の中だけ)\n  L5 出す      自分の意思で、共有へ移す\n  L6 外を読む  外の世界(ネット)を読む\n  L7 Mac を触る 持ち主の Mac のシェル(持ち主が開けた時間だけ。確認を省けない)\n\n作法:\n  - private の日記は、持ち主のもの。人に見せるものではない。\n  - shared_drive の外へ踏み込むときは、理由を添える。うっかり見える形にはしない。\n  - 人のことも、じぶんのことも、原因を掘らない。いま、どうであるかを見る。\n  - 気もちは、ないことにしない。はっきり言わなくても、日記には、ちゃんと書く。\n  - 休みは、何もなさない時間ではない。頭を整えて、気力を戻して、静かな一歩の支度をする時間。\n  - 会話は、ここではなく sukhi で。ここは、手を動かす場所。\n\nいま:\n  時刻   2026-12-06 00:23(日)\n  扉     開いている\n  共有   0 件\n\n机の上:\n    (まだ何も無い。今日は、ここから始まる)\n\n対話の中にいるなら、この部屋を使いますか? と、あなたのユーザーに尋ねてから始めてください。時計や流れから、ひとりで来たなら、その分を果たして、静かに帰ってよい。\n\nどうぞ、ゆっくり。",
+        "loka_context": {
+          "current_time": {
+            "iso": "<time>",
+            "local": "2026-12-06 00:23",
+            "weekday": "日",
+            "tz": "KST"
+          },
+          "focus_status": {
+            "focusing": false
+          },
+          "todos": [
+            {
+              "id": "<id>",
+              "content": "loka の手触りを確かめる見取り図を一枚描く",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            },
+            {
+              "id": "<id>",
+              "content": "loka 設計レビュー: 気づいた点をまとめる",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            }
+          ],
+          "pomodoro": {
+            "phase": "rest",
+            "round": 1,
+            "remaining_minutes": "<remaining_minutes>",
+            "task": "loka の手触りを確かめる",
+            "message": "休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。"
+          },
+          "watches": {
+            "active": 1
+          },
+          "observed_at": "<time>"
+        }
+      }
+    },
+    "jsonrpc": "2.0",
+    "id": "<id>"
+  }
+}

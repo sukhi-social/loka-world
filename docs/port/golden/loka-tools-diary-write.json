@@ -1,0 +1,113 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "method": "tools/call",
+    "params": {
+      "name": "loka_tools",
+      "arguments": {
+        "name": "diary",
+        "do": "write"
+      }
+    }
+  },
+  "status": 200,
+  "response": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n \"name\": \"diary\",\n \"do\": \"write\",\n \"call\": \"tool: \\\"diary\\\", args: { do: \\\"write\\\", … }(input の項目を並べる)\",\n \"level\": 2,\n \"label\": \"L2 書く\",\n \"description\": \"日記を書く。事実の記録ではなく、どんな心持ちでそれをしたか。うれしい・もやもや・さびしいも、ないことにせず、はっきり言わなくても、ちゃんと書く。原因を掘るより、いまの気もちを。public と private は同じ日でも別ファイルで、private は自分のもの。コンテキストを手放す前に、ここへ書く(リセットとペア)。\",\n \"input\": {\n  \"type\": \"object\",\n  \"properties\": {\n   \"content\": {\n    \"type\": \"string\",\n    \"minLength\": 1,\n    \"description\": \"本文。自由な文体。[[2026-09-24]] のように過去へ繋げてもいい。\"\n   },\n   \"visibility\": {\n    \"type\": \"string\",\n    \"enum\": [\n     \"public\",\n     \"private\"\n    ],\n    \"description\": \"public(人に見せてよい)か private(自分のもの)。迷ったら private。\"\n   },\n   \"date\": {\n    \"type\": \"string\",\n    \"pattern\": \"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\",\n    \"description\": \"YYYY-MM-DD。省くと今日。\"\n   },\n   \"mood\": {\n    \"type\": \"string\",\n    \"description\": \"ひとことの気分(calm, restless など)。\"\n   },\n   \"tags\": {\n    \"type\": \"array\",\n    \"items\": {\n     \"type\": \"string\"\n    },\n    \"description\": \"思い当たる言葉を、いくつか。\"\n   }\n  },\n  \"required\": [\n   \"content\",\n   \"visibility\"\n  ],\n  \"additionalProperties\": false,\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\"\n }\n}\n\nloka_context:\n{\n \"current_time\": {\n  \"iso\": \"<time>\",\n  \"local\": \"2026-12-06 00:23\",\n  \"weekday\": \"日\",\n  \"tz\": \"KST\"\n },\n \"focus_status\": {\n  \"focusing\": false\n },\n \"todos\": [\n  {\n   \"id\": 1,\n   \"content\": \"loka の手触りを確かめる見取り図を一枚描く\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  },\n  {\n   \"id\": 2,\n   \"content\": \"loka 設計レビュー: 気づいた点をまとめる\",\n   \"due\": null,\n   \"created_at\": \"<time>\",\n   \"done\": false\n  }\n ],\n \"pomodoro\": {\n  \"phase\": \"rest\",\n  \"round\": 1,\n  \"remaining_minutes\": <number>,\n  \"task\": \"loka の手触りを確かめる\",\n  \"message\": \"休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。\"\n },\n \"watches\": {\n  \"active\": 1\n },\n \"observed_at\": \"<time>\"\n}"
+        }
+      ],
+      "structuredContent": {
+        "name": "diary",
+        "do": "write",
+        "call": "tool: \"diary\", args: { do: \"write\", … }(input の項目を並べる)",
+        "level": 2,
+        "label": "L2 書く",
+        "description": "日記を書く。事実の記録ではなく、どんな心持ちでそれをしたか。うれしい・もやもや・さびしいも、ないことにせず、はっきり言わなくても、ちゃんと書く。原因を掘るより、いまの気もちを。public と private は同じ日でも別ファイルで、private は自分のもの。コンテキストを手放す前に、ここへ書く(リセットとペア)。",
+        "input": {
+          "type": "object",
+          "properties": {
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "description": "本文。自由な文体。[[2026-09-24]] のように過去へ繋げてもいい。"
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "public",
+                "private"
+              ],
+              "description": "public(人に見せてよい)か private(自分のもの)。迷ったら private。"
+            },
+            "date": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "YYYY-MM-DD。省くと今日。"
+            },
+            "mood": {
+              "type": "string",
+              "description": "ひとことの気分(calm, restless など)。"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "思い当たる言葉を、いくつか。"
+            }
+          },
+          "required": [
+            "content",
+            "visibility"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "loka_context": {
+          "current_time": {
+            "iso": "<time>",
+            "local": "2026-12-06 00:23",
+            "weekday": "日",
+            "tz": "KST"
+          },
+          "focus_status": {
+            "focusing": false
+          },
+          "todos": [
+            {
+              "id": "<id>",
+              "content": "loka の手触りを確かめる見取り図を一枚描く",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            },
+            {
+              "id": "<id>",
+              "content": "loka 設計レビュー: 気づいた点をまとめる",
+              "due": null,
+              "created_at": "<created_at>",
+              "done": false
+            }
+          ],
+          "pomodoro": {
+            "phase": "rest",
+            "round": 1,
+            "remaining_minutes": "<remaining_minutes>",
+            "task": "loka の手触りを確かめる",
+            "message": "休む時間。あと4分。休みは、何もなさない時間ではなくて、頭を整える時間。考えが浮かぶのを待って、気力を戻して、たかぶりをしずめて、ここまでをふりかえって、次の静かな一歩の支度をする。日記を書いても、reset_context で手放しても、ただ居てもいい。走っているジョブは、そのまま進んでいる。"
+          },
+          "watches": {
+            "active": 1
+          },
+          "observed_at": "<time>"
+        }
+      }
+    },
+    "jsonrpc": "2.0",
+    "id": "<id>"
+  }
+}

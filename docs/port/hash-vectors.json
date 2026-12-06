@@ -1,0 +1,121 @@
+[
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "text": "こんにちは、世界。"
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "7bb1c25d17ce6df6969c0d82703110c7abbd2042f7431df1ad5f4bb7d02423ee"
+  },
+  {
+    "tool": "mac_exec",
+    "args": {
+      "cmd": "ls -la /tmp"
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "d4da28905b91bf28dc1fe220c644444b78f6999e8c598999644eb3670f9a6c91"
+  },
+  {
+    "tool": "sukhi_reply",
+    "args": {
+      "text": "reply",
+      "in_reply_to_id": "123"
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "02e24f831a94f12031830f7848c14c133f0555bb362b5d749079884b6aecda86"
+  },
+  {
+    "tool": "team_share",
+    "args": {
+      "item_path": "achievements/note.md",
+      "note": null
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "310a01cb4717671aa7f21a8fb5be3cb319743b10d7e67c2b0daca62cf5b87602"
+  },
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "text": "skip"
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "a0853d84404c293249eb199a8c6fd04f7cae42e72a574951a1cdd780474487b7"
+  },
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "text": "nested",
+      "meta": {
+        "tags": [
+          "a",
+          "b"
+        ],
+        "n": 1,
+        "ok": true,
+        "deep": {
+          "x": [
+            1,
+            2.5,
+            0
+          ]
+        }
+      }
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "473647f360f770dfdf6ad22bb34622d5193cd2f52bad5993c12c02cbf8a1719e"
+  },
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "text": "chars",
+      "symbols": "<>&\"'\\/\n\t日本語🎉"
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "ea58219bd2955bff2f2fa3ab73ff429e456e60fa9045adc95574f8956981a291"
+  },
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "text": "empty",
+      "list": [],
+      "obj": {}
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "81e87551fbfd8f9859d939b989543ef42db009b9d8102b9136026dcbff6627eb"
+  },
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "text": "floats",
+      "a": 1,
+      "b": 1.5,
+      "c": 0.1,
+      "d": 1234567890123,
+      "e": 1e+21
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "7a881543dc2b2b2ad247b3da786a07028e3afd7dc2ca4b8a3f0d59e2854f921f"
+  },
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "text": "b",
+      "a": "顺序",
+      "z": "zzz",
+      "A": "upper"
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "4120f4c8e3add6d260cc5cb92b98a32908b089d17d1d4f885c302301fe833fae"
+  },
+  {
+    "tool": "sukhi_post",
+    "args": {
+      "2": "two",
+      "10": "ten",
+      "text": "number-key",
+      "b": 1
+    },
+    "canonicalNote": "canonical({ tool, args }) の sha256(hex)",
+    "hash": "92e7e75f88d65700d0d2d2d4a6a8faac33f62880844ef508e56fa7359d0a160a"
+  }
+]
