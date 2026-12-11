@@ -1,45 +1,59 @@
 package main
 
-// 道具の取り次ぎ。見える道具は 8 つ(docs/world-design.md §6)。
+// 道具の取り次ぎ。見える道具は 10 個(docs/world-design.md §6)。
 // 家族ごとに一つ、動作は do で選ぶ。schema は固く(enum と required)、
 // 断り文は次の一手を名指す。
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"loka/world/internal/gate"
+	"loka/world/internal/sukhi"
 	"loka/world/internal/world"
 )
 
 // in は、どの道具の引数も受ける袋。使わない欄は無視する。
 type in struct {
-	Do       string `json:"do"`
-	Project  string `json:"project"`
-	Where    string `json:"where"`
-	Next     string `json:"next"`
-	Text     string `json:"text"`
-	Source   string `json:"source"`
-	Sure     string `json:"sure"`
-	Q        string `json:"q"`
-	Limit    int    `json:"limit"`
-	Content  string `json:"content"`
-	ID       string `json:"id"`
-	WithDone bool   `json:"with_done"`
-	Prompt   string `json:"prompt"`
-	Answer   string `json:"answer"`
-	KeepDays int    `json:"keep_days"`
-	Recalled string `json:"recalled"`
-	Grade    string `json:"grade"`
-	Path     string `json:"path"`
-	Depth    int    `json:"depth"`
-	To       string `json:"to"`
-	Who      string `json:"who"`
-	Word     string `json:"word"`
-	Note     string `json:"note"`
+	Do         string `json:"do"`
+	Project    string `json:"project"`
+	Where      string `json:"where"`
+	Next       string `json:"next"`
+	Text       string `json:"text"`
+	Source     string `json:"source"`
+	Sure       string `json:"sure"`
+	Q          string `json:"q"`
+	Limit      int    `json:"limit"`
+	Content    string `json:"content"`
+	ID         string `json:"id"`
+	WithDone   bool   `json:"with_done"`
+	Prompt     string `json:"prompt"`
+	Answer     string `json:"answer"`
+	KeepDays   int    `json:"keep_days"`
+	Recalled   string `json:"recalled"`
+	Grade      string `json:"grade"`
+	Path       string `json:"path"`
+	Depth      int    `json:"depth"`
+	To         string `json:"to"`
+	Who        string `json:"who"`
+	Word       string `json:"word"`
+	Note       string `json:"note"`
+	Hash       string `json:"hash"`
+	Visibility string `json:"visibility"`
+	StatusID   string `json:"status_id"`
+}
+
+// rig は、道具が触れるもの: 部屋の記録、二段の門、sukhi の声。
+type rig struct {
+	*world.World
+	Gate  *gate.Gate
+	Sukhi *sukhi.Client
 }
 
 type prop = map[string]any
@@ -62,7 +76,8 @@ type tool struct {
 	name, title, desc string
 	schema            prop
 	readOnly          bool
-	run               func(w *world.World, a in) (any, error)
+	openWorld         bool // 部屋の外(sukhi)に触れる
+	run               func(ctx context.Context, w *rig, a in) (any, error)
 }
 
 func tools() []tool {
@@ -71,7 +86,7 @@ func tools() []tool {
 			name: "welcome", title: "部屋の案内", readOnly: true,
 			desc:   "はじめてこの部屋に繋いだとき、まず呼ぶ。部屋の約束と道具の短い案内。最後に、いまの案件のしおりが来る。呼んだあと、対話の中にいるなら、あなたのユーザーに「loka を使いますか?」とたずね、返事を待つ。",
 			schema: schema(nil, prop{}),
-			run:    func(w *world.World, a in) (any, error) { return welcomeText, nil },
+			run:    func(ctx context.Context, w *rig, a in) (any, error) { return welcomeText, nil },
 		},
 		{
 			name: "shiori", title: "しおり",
@@ -83,7 +98,7 @@ func tools() []tool {
 				"where":   str("set: どこまでやったか。一行、120字まで"),
 				"next":    str("set: 次に何をするか。一行、120字まで"),
 			}),
-			run: func(w *world.World, a in) (any, error) {
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				switch a.Do {
 				case "get":
 					s, err := w.ShioriGet(a.Project)
@@ -112,7 +127,7 @@ func tools() []tool {
 				"q":       str("find: さがす言葉(無ければ新しいものから)"),
 				"limit":   num("find: 何件まで(既定 10、最大 50)"),
 			}),
-			run: func(w *world.World, a in) (any, error) {
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				switch a.Do {
 				case "add":
 					return w.NoteAdd(a.Text, a.Source, a.Sure, a.Project)
@@ -134,7 +149,7 @@ func tools() []tool {
 				"id":        str("start・done: やることの id(例: t3)"),
 				"with_done": prop{"type": "boolean", "description": "list: 終わったものも見せる"},
 			}),
-			run: func(w *world.World, a in) (any, error) {
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				switch a.Do {
 				case "add":
 					return w.TaskAdd(a.Content, a.Project)
@@ -164,7 +179,7 @@ func tools() []tool {
 				"recalled":  str("recall: 答えを見る前に、思い出せたこと"),
 				"grade":     enum("grade: 自己採点", world.Grades...),
 			}),
-			run: func(w *world.World, a in) (any, error) {
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				switch a.Do {
 				case "add":
 					return w.ReviewAdd(a.Prompt, a.Answer, a.Source, a.KeepDays)
@@ -183,7 +198,7 @@ func tools() []tool {
 		{
 			name: "desk", title: "机と書庫",
 			desc: "部屋のファイル。道は desk/・library/・achievements/・shared_drive/ のどれかから始める。案件は desk/<project>/、案件をまたぐ参考は library/、できあがったら achievements/。" +
-				"write は前のものを .trash/ へ移してから置く(消さない)。shared_drive/ へ置くのは「出す」ことなので、まだここからは書けない。tree・read は読むだけ(L1)、write・move は書く(L2)。",
+				"write は前のものを .trash/ へ移してから置く(消さない)。shared_drive/ へ置くのは「出す」ことなので、ここからは書けない(share の二段の門を通す)。tree・read は読むだけ(L1)、write・move は書く(L2)。",
 			schema: schema([]string{"do"}, prop{
 				"do":    enum("tree / read / write / move", "tree", "read", "write", "move"),
 				"path":  str("道(例: desk/kakeibo/plan.md)。tree では空なら部屋全体"),
@@ -191,7 +206,7 @@ func tools() []tool {
 				"text":  str("write: 置く中身"),
 				"to":    str("move: 行き先の道"),
 			}),
-			run: func(w *world.World, a in) (any, error) {
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				now := w.Clock.Now()
 				switch a.Do {
 				case "tree":
@@ -231,6 +246,99 @@ func tools() []tool {
 			},
 		},
 		{
+			name: "share", title: "共有へ出す",
+			desc: "desk・library・achievements のファイルを、shared_drive(持ち主や人が見る場所)へ出す。出すのは L5 なので、二段の門を通る。" +
+				"まず draft で下書きにする(何も動かさず、中身に鍵の形が無いかを確かめて、id と hash を返す)。返事を読んでから、同じ path と id・hash で accept を呼ぶと、一回だけ移る。" +
+				"行き先は、場所の名前を shared_drive に替えた道(desk/kakeibo/a.md → shared_drive/kakeibo/a.md)。下書きは 15 分で切れる。",
+			schema: schema([]string{"do", "path"}, prop{
+				"do":   enum("draft: 下書き(検査だけ) / accept: 下書きのとおりに出す", "draft", "accept"),
+				"path": str("出すファイルの道(例: achievements/kakeibo/report.md)"),
+				"id":   str("accept: 下書きの返事にある id(pd_…)"),
+				"hash": str("accept: 下書きの返事にある hash"),
+			}),
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
+				switch a.Do {
+				case "draft":
+					_, dst, content, err := w.Room.ShareSource(a.Path)
+					if err != nil {
+						return nil, err
+					}
+					out, err := w.Gate.Draft(ctx, gate.Item{Tool: "share", Args: shareArgs(a.Path, content), Scan: []string{a.Path, string(content)}})
+					if err != nil {
+						return nil, err
+					}
+					return map[string]any{"from": a.Path, "to": dst, "gate": out}, nil
+				case "accept":
+					if a.ID == "" || a.Hash == "" {
+						return nil, fmt.Errorf("accept には、下書きの返事にある id と hash が要る。まだなら do を draft にして呼ぶ")
+					}
+					_, _, content, err := w.Room.ShareSource(a.Path)
+					if err != nil {
+						return nil, err
+					}
+					if err := w.Gate.Accept("share", shareArgs(a.Path, content), a.ID, a.Hash); err != nil {
+						return nil, err
+					}
+					dst, err := w.Room.Share(a.Path)
+					if err != nil {
+						return nil, err
+					}
+					return map[string]any{"shared": dst, "from": a.Path, "executed": true}, nil
+				}
+				return nil, badDo("share", a.Do, "draft", "accept")
+			},
+		},
+		{
+			name: "sukhi", title: "sukhi の声", openWorld: true,
+			desc: "外の広場 sukhi。mentions は呼ばれたものを読む(L6)。post・reply は出す(L5)ので、二段の門を通る: " +
+				"id と hash なしで呼ぶと下書き(本文を検査して、id と hash を返す。まだ出ない)。返事を読んでから、同じ text(と status_id・visibility)に id・hash を足して呼ぶと、一回だけ出る。" +
+				"post の公開範囲は既定で unlisted。reply は元の投稿より広げない。下書きは 15 分で切れる。" + sukhi.Manners,
+			schema: schema([]string{"do"}, prop{
+				"do":         enum("mentions: 呼ばれたもの / post: 置く / reply: 返す", "mentions", "post", "reply"),
+				"text":       str("post・reply: 出す言葉(500字まで)"),
+				"status_id":  str("reply: 返す相手の投稿の id(mentions の status_id)"),
+				"visibility": enum("post・reply: 公開範囲(任意)", sukhi.Visibilities...),
+				"id":         str("二段め: 下書きの返事にある id(pd_…)"),
+				"hash":       str("二段め: 下書きの返事にある hash"),
+				"limit":      num("mentions: 何件まで(既定 10、最大 40)"),
+			}),
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
+				switch a.Do {
+				case "mentions":
+					return w.Sukhi.Mentions(ctx, a.Limit)
+				case "post", "reply":
+					if err := w.Sukhi.Ready(); err != nil {
+						return nil, err
+					}
+					if err := sukhi.CheckText(a.Text); err != nil {
+						return nil, err
+					}
+					if err := sukhi.CheckVisibility(a.Visibility); err != nil {
+						return nil, err
+					}
+					if a.Do == "reply" && strings.TrimSpace(a.StatusID) == "" {
+						return nil, fmt.Errorf("reply には status_id が要る。mentions で、返す相手の status_id を見る")
+					}
+					op, args := sukhiArgs(a)
+					if a.ID == "" && a.Hash == "" {
+						out, err := w.Gate.Draft(ctx, gate.Item{Tool: op, Args: args, Text: a.Text})
+						if err != nil {
+							return nil, err
+						}
+						return map[string]any{"draft": args, "gate": out}, nil
+					}
+					if err := w.Gate.Accept(op, args, a.ID, a.Hash); err != nil {
+						return nil, err
+					}
+					if a.Do == "post" {
+						return w.Sukhi.Post(ctx, a.Text, a.Visibility)
+					}
+					return w.Sukhi.Reply(ctx, a.StatusID, a.Text, a.Visibility)
+				}
+				return nil, badDo("sukhi", a.Do, "mentions", "post", "reply")
+			},
+		},
+		{
 			name: "body", title: "体のひとこと",
 			desc: "体のひとことを、時刻つきで置く。減っていくメーターではなく、本人(またはシロ)のひとこと。いちばん新しいものが、どの返事にも添えられる。get は読むだけ(L1)、say は書く(L2)。",
 			schema: schema([]string{"do"}, prop{
@@ -239,7 +347,7 @@ func tools() []tool {
 				"word": enum("say: ひとこと", world.BodyWords...),
 				"note": str("say: ことばにしにくいことがあれば(任意)"),
 			}),
-			run: func(w *world.World, a in) (any, error) {
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				switch a.Do {
 				case "say":
 					return w.BodySay(a.Who, a.Word, a.Note)
@@ -257,7 +365,7 @@ func tools() []tool {
 			name: "tidy", title: "夜の片づけ", readOnly: true,
 			desc:   "一日の終わりに、古いしおり・確かめていない記録・長く開いたままのやること・遅れた復習を見渡す。提案するだけで、何も消さない・変えない(L1)。",
 			schema: schema(nil, prop{}),
-			run:    func(w *world.World, a in) (any, error) { return w.Tidy() },
+			run:    func(ctx context.Context, w *rig, a in) (any, error) { return w.Tidy() },
 		},
 	}
 }
@@ -271,23 +379,24 @@ func badDo(name, got string, want ...string) error {
 
 // register は、道具を server に並べる。どの返事にも world_context を添える:
 // 時刻と経過を「はじめ」に、しおりを「終わり」に。
-func register(s *mcp.Server, w *world.World) {
+func register(s *mcp.Server, w *rig) {
 	for _, t := range tools() {
 		t := t
 		destructive := false
+		openWorld := t.openWorld
 		s.AddTool(&mcp.Tool{
 			Name:        t.name,
 			Title:       t.title,
 			Description: t.desc,
 			InputSchema: t.schema,
-			Annotations: &mcp.ToolAnnotations{Title: t.title, ReadOnlyHint: t.readOnly, DestructiveHint: &destructive, OpenWorldHint: &destructive},
+			Annotations: &mcp.ToolAnnotations{Title: t.title, ReadOnlyHint: t.readOnly, DestructiveHint: &destructive, OpenWorldHint: &openWorld},
 		}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			return call(w, t, req.Params.Arguments), nil
+			return call(ctx, w, t, req.Params.Arguments), nil
 		})
 	}
 }
 
-func call(w *world.World, t tool, raw json.RawMessage) *mcp.CallToolResult {
+func call(ctx context.Context, w *rig, t tool, raw json.RawMessage) *mcp.CallToolResult {
 	var a in
 	var result any
 	var err error
@@ -297,9 +406,9 @@ func call(w *world.World, t tool, raw json.RawMessage) *mcp.CallToolResult {
 		}
 	}
 	if err == nil {
-		result, err = t.run(w, a)
+		result, err = t.run(ctx, w, a)
 	}
-	ctx, cerr := w.Observe()
+	wc, cerr := w.Observe()
 
 	var body string
 	if err != nil {
@@ -307,11 +416,16 @@ func call(w *world.World, t tool, raw json.RawMessage) *mcp.CallToolResult {
 	} else if s, ok := result.(string); ok {
 		body = s
 	} else {
-		b, _ := json.MarshalIndent(result, "", " ")
-		body = string(b)
+		// 読むのは住人なので、& や < を \u0026 にしない。
+		var buf strings.Builder
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", " ")
+		enc.Encode(result)
+		body = strings.TrimRight(buf.String(), "\n")
 	}
 
-	structured := map[string]any{"world_context": ctx}
+	structured := map[string]any{"world_context": wc}
 	if err != nil {
 		structured["error"] = err.Error()
 	} else {
@@ -320,7 +434,7 @@ func call(w *world.World, t tool, raw json.RawMessage) *mcp.CallToolResult {
 
 	text := body
 	if cerr == nil {
-		text = ctx.Head() + "\n\n" + body + "\n\n" + ctx.Tail()
+		text = wc.Head() + "\n\n" + body + "\n\n" + wc.Tail()
 	} else {
 		structured["world_context_error"] = cerr.Error()
 		text = body + "\n\n(いまの時刻と記録を読めなかった: " + cerr.Error() + ")"
@@ -330,4 +444,23 @@ func call(w *world.World, t tool, raw json.RawMessage) *mcp.CallToolResult {
 		StructuredContent: structured,
 		IsError:           err != nil,
 	}
+}
+
+// shareArgs は、共有の下書きの引数。中身の sha256 を入れて、下書きのあとで中身が変わったら通さない。
+func shareArgs(path string, content []byte) map[string]any {
+	sum := sha256.Sum256(content)
+	return map[string]any{"path": path, "content_sha256": hex.EncodeToString(sum[:])}
+}
+
+// sukhiArgs は、門に渡す内部の名前と引数(いまの部屋の sukhi_post・sukhi_reply と同じ形)。
+func sukhiArgs(a in) (string, map[string]any) {
+	args := map[string]any{"text": a.Text}
+	if a.Visibility != "" {
+		args["visibility"] = a.Visibility
+	}
+	if a.Do == "reply" {
+		args["in_reply_to_id"] = a.StatusID
+		return "sukhi_reply", args
+	}
+	return "sukhi_post", args
 }

@@ -1,0 +1,229 @@
+// Package window は、人の窓口(docs/world-design.md 段階 2)。
+//
+// 見せるもの: shared_drive(住人が二段の門を通して出したもの)と、のぞいた跡。
+// のぞくもの: 机・書庫・成果は、理由を添えてはじめて開く。開いたことは、時刻と理由つきで
+// 部屋の記録に残り、次の返事の終わりで住人(AI)に知らされる。
+// 見せないもの: .trash、部屋の記録(state)。
+//
+// 中身は、いつも文字として見せる(HTML として開かない)。差し込む値は html/template がエスケープする。
+// 入口は持ち主の合鍵(WORLD_WINDOW_KEY)ひとつ。cookie は合鍵から作る印で、合鍵そのものは置かない。
+package window
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"html/template"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"loka/world/internal/world"
+)
+
+//go:embed page.html
+var pageFS embed.FS
+
+var page = template.Must(template.ParseFS(pageFS, "page.html"))
+
+const cookieName = "loka_window"
+
+// Peekable は、理由を添えて開ける場所。
+var Peekable = []string{"desk", "library", "achievements"}
+
+// Window は、窓口。
+type Window struct {
+	W   *world.World
+	Key string // 持ち主の合鍵。空なら窓口は開かない
+}
+
+func (wd *Window) mark() string {
+	m := hmac.New(sha256.New, []byte(wd.Key))
+	m.Write([]byte("loka-window-v1"))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+func (wd *Window) signedIn(r *http.Request) bool {
+	c, err := r.Cookie(cookieName)
+	return err == nil && subtle.ConstantTimeCompare([]byte(c.Value), []byte(wd.mark())) == 1
+}
+
+type entry struct {
+	Name, Href string
+	Dir        bool
+	Size       int64
+}
+
+type view struct {
+	Title    string
+	SignedIn bool
+	Message  string
+	Shared   []entry
+	Peeks    []world.PeekView
+	Path     string
+	Reason   string
+	Entries  []entry
+	Text     string
+	Trunc    bool
+	IsFile   bool
+	Mode     string // home・shared・peek・ask
+	Up       string // ひとつ上への道(無ければ空)
+	Areas    []string
+}
+
+// Handler は、窓口の道。/window/ の下に置く(StripPrefix 済みで受ける)。
+func (wd *Window) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", wd.home)
+	mux.HandleFunc("POST /login", wd.login)
+	mux.HandleFunc("POST /logout", wd.logout)
+	mux.HandleFunc("GET /shared", wd.need(wd.shared))
+	mux.HandleFunc("GET /peek", wd.need(wd.peek))
+	return headers(mux)
+}
+
+func headers(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		h := rw.Header()
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		next.ServeHTTP(rw, r)
+	})
+}
+
+func (wd *Window) need(next http.HandlerFunc) http.HandlerFunc {
+	return func(rw http.ResponseWriter, r *http.Request) {
+		if !wd.signedIn(r) {
+			wd.render(rw, http.StatusUnauthorized, view{Title: "窓口", Mode: "home", Message: "合鍵で入ってから開く"})
+			return
+		}
+		next(rw, r)
+	}
+}
+
+func (wd *Window) render(rw http.ResponseWriter, code int, v view) {
+	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+	rw.WriteHeader(code)
+	_ = page.Execute(rw, v)
+}
+
+func (wd *Window) home(rw http.ResponseWriter, r *http.Request) {
+	if !wd.signedIn(r) {
+		wd.render(rw, http.StatusOK, view{Title: "窓口", Mode: "home"})
+		return
+	}
+	v := view{Title: "窓口", SignedIn: true, Mode: "home", Areas: Peekable}
+	if es, err := wd.W.Room.Tree("shared_drive", 3); err == nil {
+		for _, e := range es {
+			v.Shared = append(v.Shared, entry{Name: e.Path, Href: "shared?path=" + url.QueryEscape(e.Path), Dir: e.Dir, Size: e.Size})
+		}
+	}
+	v.Peeks, _ = wd.W.Peeks(10)
+	wd.render(rw, http.StatusOK, v)
+}
+
+func (wd *Window) login(rw http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(rw, "読めない", http.StatusBadRequest)
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(r.PostForm.Get("key")), []byte(wd.Key)) != 1 {
+		time.Sleep(500 * time.Millisecond)
+		wd.render(rw, http.StatusUnauthorized, view{Title: "窓口", Mode: "home", Message: "合鍵が違う"})
+		return
+	}
+	http.SetCookie(rw, &http.Cookie{
+		Name: cookieName, Value: wd.mark(), Path: "/window/", MaxAge: 30 * 24 * 3600,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+	})
+	http.Redirect(rw, r, "./", http.StatusSeeOther)
+}
+
+func (wd *Window) logout(rw http.ResponseWriter, r *http.Request) {
+	http.SetCookie(rw, &http.Cookie{Name: cookieName, Value: "", Path: "/window/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	http.Redirect(rw, r, "./", http.StatusSeeOther)
+}
+
+func area(p string) string { return strings.SplitN(strings.TrimPrefix(p, "/"), "/", 2)[0] }
+
+func (wd *Window) shared(rw http.ResponseWriter, r *http.Request) {
+	p := r.URL.Query().Get("path")
+	if area(p) != "shared_drive" {
+		wd.render(rw, http.StatusBadRequest, view{Title: "窓口", SignedIn: true, Mode: "home", Message: "ここで開けるのは shared_drive だけ。机・書庫・成果は、理由を添えてのぞく"})
+		return
+	}
+	v := view{Title: p, SignedIn: true, Mode: "shared", Path: p}
+	wd.fill(rw, &v, p, func(child string) string { return "shared?path=" + url.QueryEscape(child) })
+}
+
+func (wd *Window) peek(rw http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	p, reason := strings.TrimSpace(q.Get("path")), strings.TrimSpace(q.Get("reason"))
+	if p == "" {
+		p = "desk"
+	}
+	ok := false
+	for _, a := range Peekable {
+		ok = ok || area(p) == a
+	}
+	if !ok {
+		wd.render(rw, http.StatusBadRequest, view{Title: "窓口", SignedIn: true, Mode: "home", Message: "のぞけるのは desk・library・achievements"})
+		return
+	}
+	if reason == "" {
+		wd.render(rw, http.StatusOK, view{Title: "のぞく理由", SignedIn: true, Mode: "ask", Path: p})
+		return
+	}
+	if _, err := wd.W.Room.IsDir(p); err != nil {
+		wd.render(rw, http.StatusNotFound, view{Title: "窓口", SignedIn: true, Mode: "home", Message: err.Error()})
+		return
+	}
+	if err := wd.W.LogPeek(p, reason); err != nil {
+		wd.render(rw, http.StatusBadRequest, view{Title: "のぞく理由", SignedIn: true, Mode: "ask", Path: p, Message: err.Error()})
+		return
+	}
+	v := view{Title: p, SignedIn: true, Mode: "peek", Path: p, Reason: reason}
+	wd.fill(rw, &v, p, func(child string) string {
+		return "peek?path=" + url.QueryEscape(child) + "&reason=" + url.QueryEscape(reason)
+	})
+}
+
+// fill は、p がフォルダーなら一覧、ファイルなら中身(文字として)を v に入れて描く。
+func (wd *Window) fill(rw http.ResponseWriter, v *view, p string, href func(string) string) {
+	if i := strings.LastIndex(strings.TrimSuffix(p, "/"), "/"); i > 0 {
+		v.Up = href(p[:i])
+	}
+	dir, err := wd.W.Room.IsDir(p)
+	if err != nil {
+		v.Message = err.Error()
+		wd.render(rw, http.StatusNotFound, *v)
+		return
+	}
+	if dir {
+		es, err := wd.W.Room.Tree(p, 1)
+		if err != nil {
+			v.Message = err.Error()
+			wd.render(rw, http.StatusNotFound, *v)
+			return
+		}
+		for _, e := range es {
+			name := e.Path[strings.LastIndex(e.Path, "/")+1:]
+			v.Entries = append(v.Entries, entry{Name: name, Href: href(e.Path), Dir: e.Dir, Size: e.Size})
+		}
+		wd.render(rw, http.StatusOK, *v)
+		return
+	}
+	text, trunc, rerr := wd.W.Room.Read(p)
+	if rerr != nil {
+		v.Message = rerr.Error()
+		wd.render(rw, http.StatusNotFound, *v)
+		return
+	}
+	v.IsFile, v.Text, v.Trunc = true, text, trunc
+	wd.render(rw, http.StatusOK, *v)
+}

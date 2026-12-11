@@ -11,18 +11,40 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"loka/world/internal/clock"
+	"loka/world/internal/gate"
+	"loka/world/internal/sukhi"
 	"loka/world/internal/world"
 )
 
+// okChecker は、何でも通す検査(テスト用)。
+type okChecker struct{ texts []string }
+
+func (c *okChecker) Check(_ context.Context, _ string, text string) gate.Verdict {
+	c.texts = append(c.texts, text)
+	return gate.Verdict{Answered: true}
+}
+
 func session(t *testing.T) *mcp.ClientSession {
+	cs, _ := sessionWith(t, &okChecker{}, &sukhi.Client{})
+	return cs
+}
+
+func sessionWith(t *testing.T, checker gate.Checker, sc *sukhi.Client) (*mcp.ClientSession, *rig) {
 	t.Helper()
 	loc, _ := time.LoadLocation("Asia/Seoul")
-	w, err := world.Open(t.TempDir(), &clock.Fixed{T: time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC)}, loc)
+	dir := t.TempDir()
+	fc := &clock.Fixed{T: time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC)}
+	w, err := world.Open(dir, fc, loc)
 	if err != nil {
 		t.Fatal(err)
 	}
+	g, err := gate.Open(dir+"/state/pending", fc, checker, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &rig{World: w, Gate: g, Sukhi: sc}
 	s := mcp.NewServer(&mcp.Implementation{Name: "loka-world", Version: "test"}, &mcp.ServerOptions{Instructions: instructions})
-	register(s, w)
+	register(s, r)
 	ct, st := mcp.NewInMemoryTransports()
 	ctx := context.Background()
 	if _, err := s.Connect(ctx, st, nil); err != nil {
@@ -33,7 +55,7 @@ func session(t *testing.T) *mcp.ClientSession {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cs.Close() })
-	return cs
+	return cs, r
 }
 
 func text(r *mcp.CallToolResult) string { return r.Content[0].(*mcp.TextContent).Text }
@@ -47,14 +69,14 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 	return r
 }
 
-func TestEightToolsWithStrictSchemas(t *testing.T) {
+func TestTenToolsWithStrictSchemas(t *testing.T) {
 	cs := session(t)
 	res, err := cs.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Tools) != 8 {
-		t.Fatalf("want 8 tools, got %d", len(res.Tools))
+	if len(res.Tools) != 10 {
+		t.Fatalf("want 10 tools, got %d", len(res.Tools))
 	}
 	for _, tl := range res.Tools {
 		if tl.Description == "" {
