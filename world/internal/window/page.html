@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} ── loka の窓口</title>
+<style>
+  :root { color-scheme: light; }
+  body { font: 16px/1.7 system-ui, sans-serif; max-width: 42rem; margin: 3rem auto;
+         padding: 0 1rem 4rem; color: #4a3f37; background: #fbf6ee; }
+  h1 { font-weight: normal; font-size: 1.2rem; }
+  h2 { font-weight: normal; font-size: 1rem; color: #8a7c6d; margin-top: 2rem; }
+  a { color: #9a5b3f; }
+  ul { padding-left: 1.2rem; }
+  pre { background: #fff; border: 1px solid #eee3d5; border-radius: 8px; padding: .8rem;
+        overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+  input[type=password], input[type=text] { font: inherit; padding: .4rem .5rem; border: 1px solid #e0d4c4;
+        border-radius: 6px; background: #fff; width: 100%; box-sizing: border-box; margin: .2rem 0 .6rem; }
+  button { font: inherit; padding: .4rem .9rem; border: 1px solid #e0d4c4; border-radius: 6px; background: #fff; color: #4a3f37; }
+  .muted { color: #a99a89; font-size: .88rem; }
+  .card { background: #fff; border: 1px solid #eee3d5; border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; }
+  .note { color: #9a5b3f; }
+</style>
+</head>
+<body>
+<h1>loka の窓口</h1>
+{{if .Message}}<p class="note">{{.Message}}</p>{{end}}
+
+{{if not .SignedIn}}
+  <div class="card">
+    <form method="post" action="login">
+      <label>持ち主の合鍵<input type="password" name="key" autocomplete="current-password"></label>
+      <button>入る</button>
+    </form>
+  </div>
+
+{{else if eq .Mode "home"}}
+  <h2>共有(shared_drive)</h2>
+  {{if .Shared}}<ul>{{range .Shared}}<li><a href="{{.Href}}">{{.Name}}</a>{{if .Dir}}/{{else}} <span class="muted">{{.Size}} B</span>{{end}}</li>{{end}}</ul>
+  {{else}}<p class="muted">まだ何も出されていない。</p>{{end}}
+
+  <h2>机・書庫・成果をのぞく</h2>
+  <div class="card">
+    <p class="muted">のぞくと、時刻と理由が部屋に残り、住人にも次の返事で伝わる。</p>
+    <form method="get" action="peek">
+      <label>どこを(例: desk/kakeibo)<input type="text" name="path" value="desk"></label>
+      <label>理由<input type="text" name="reason" maxlength="200" required></label>
+      <button>のぞく</button>
+    </form>
+  </div>
+
+  <h2>のぞいた跡</h2>
+  {{if .Peeks}}<ul>{{range .Peeks}}<li>{{.Path}} <span class="muted">({{.Ago}}・理由: {{.Reason}})</span></li>{{end}}</ul>
+  {{else}}<p class="muted">まだ無い。</p>{{end}}
+
+  <form method="post" action="logout"><button>出る</button></form>
+
+{{else if eq .Mode "ask"}}
+  <div class="card">
+    <p>{{.Path}} をのぞく理由を、一言そえてください。住人にも伝わります。</p>
+    <form method="get" action="peek">
+      <input type="hidden" name="path" value="{{.Path}}">
+      <label>理由<input type="text" name="reason" maxlength="200" required></label>
+      <button>のぞく</button>
+    </form>
+  </div>
+  <p><a href="./">← 窓口へ</a></p>
+
+{{else}}
+  <p class="muted">{{.Path}}{{if .Reason}}(理由: {{.Reason}}){{end}}</p>
+  {{if .Up}}<p><a href="{{.Up}}">↑ ひとつ上</a></p>{{end}}
+  {{if .IsFile}}
+    <pre>{{.Text}}</pre>
+    {{if .Trunc}}<p class="muted">長いので、はじめの 64KiB だけ。</p>{{end}}
+  {{else}}
+    {{if .Entries}}<ul>{{range .Entries}}<li><a href="{{.Href}}">{{.Name}}</a>{{if .Dir}}/{{else}} <span class="muted">{{.Size}} B</span>{{end}}</li>{{end}}</ul>
+    {{else}}<p class="muted">空っぽ。</p>{{end}}
+  {{end}}
+  <p><a href="./">← 窓口へ</a></p>
+{{end}}
+</body>
+</html>

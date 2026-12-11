@@ -77,6 +77,9 @@ $WORLD_DATA/
     tasks.jsonl            やること(はじめた・終えた時刻)
     reviews.json           復習の札
     body.jsonl             体のひとこと
+    pending/               二段の門の下書き(pd_*.json、15分。使ったら .used)
+    peeks.jsonl            持ち主が窓口からのぞいた記録(時刻・場所・理由)
+    peeks_seen.json        住人に知らせ終えたのぞきの数
 ```
 
 記録は追記で残す(jsonl)。書き直す小さなファイル(しおり・復習)は、ひとつ前の版を `.bak` に残す。
@@ -91,7 +94,7 @@ $WORLD_DATA/
 前回の作業は、30 分以上あいたら「別の作業」とみなす。同じ作業の中の呼びと呼びのあいだは、
 経過として出さない(それはノイズになる)。
 
-## 6. 道具(8つ)
+## 6. 道具(10こ)
 
 | 道具 | 動作 | 段 |
 | --- | --- | --- |
@@ -103,17 +106,26 @@ $WORLD_DATA/
 | `desk` | tree・read(L1)/ write・move(L2) | L1・L2 |
 | `body` | get(L1)/ say(L2) | L1・L2 |
 | `tidy` | 夜の片づけ。見渡して、提案するだけ | L1 |
+| `share` | draft・accept。desk か achievements のファイルを shared_drive へ移す | L5 |
+| `sukhi` | mentions(L1)/ post・reply(L5)。返信は元より広げない | L1・L5 |
 
 道具は「家族」ひとつに一つ。`do` で動作を選ぶ。いまの部屋の `loka_tools` + `run_flow` の
-二段の呼び方はやめて、MCP の道具の列にそのまま並べる(8 なら選び間違いは起きにくい)。
+二段の呼び方はやめて、MCP の道具の列にそのまま並べる(10 なら選び間違いは起きにくい)。
+
+L5 の道具は二段の門を通る。一度目は下書きで、何も起きずに `id` と `hash` が返る。同じ引数に
+`id` と `hash` を添えた二度目で、一度だけ動く。hash はいまの部屋(node/outgoing.mjs)と同じ作り方で、
+`docs/port/hash-vectors.json` で確かめている。秘密の形が見えたもの、Jev の検査ができなかったもの、
+Jev が止めたものは、出さずに `held` で返す。
 
 ## 7. 段階
 
-- **段階 1(この PR)**: 上の 8 つ。stdio と、合鍵(bearer)つきの HTTP。テスト。
-- **段階 2**: 二段の門(L5)を Go の `go/gate` から運び、`shared_drive` への移しと sukhi の声をつなぐ。
+- **段階 1(済み、PR #2)**: はじめの 8 つ。stdio と、合鍵(bearer)つきの HTTP。テスト。
+- **段階 2(このブランチ)**: 二段の門(L5)を Go の `go/gate` から運び、`shared_drive` への移しと sukhi の声をつなぐ。
   人の窓口(shared_drive と公開の日記を見せる面)も Go で建てる。机・書庫・成果は、理由を添えたときだけ
   開き、のぞいたことは `state/peeks.jsonl` に時刻と理由つきで残す。のぞかれた側(AI)には、次の
   world_context の末尾で「持ち主が desk/〜 を見た(理由: 〜)」と知らせる。
+  いまの形: `share` と `sukhi` の道具、`internal/gate`・`internal/sukhi`・`internal/window`。
+  窓口は WORLD_WINDOW_KEY があるときだけ開く。公開の日記を見せる面は、日記を移すまで(段階 5)待つ。
 - **段階 3**: シロの朝・昼・夜の定期実行に、復習(朝・昼)と夜の片づけ(夜)を割り当てる。
   あわせて、道具の育て方を入れる。試しの道具は `desk/<案件>/tools/` で育て、箱の中でだけ動かす
   (机のほかには触れない)。人が確かめたら、成果の道具として上げる。上げる道具も、断り文と

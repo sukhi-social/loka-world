@@ -1,6 +1,8 @@
 node_modules/
 room/
 state/
+# 上の room/ は、いまの部屋のデータ置き場のため。新しい部屋のコード(world/internal/room)は入れる
+!world/internal/room/
 .token
 .env
 .data/

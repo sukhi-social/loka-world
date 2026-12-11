@@ -3,6 +3,9 @@
 //	WORLD_DATA=<dir> go run ./cmd/world                     … stdio で待つ
 //	WORLD_TRANSPORT=http WORLD_TOKEN=<合鍵> go run ./cmd/world … http://127.0.0.1:8791/mcp
 //
+// WORLD_WINDOW_KEY があれば、人の窓口も開く(http なら同じ口の /window/、stdio なら
+// 127.0.0.1:WORLD_WINDOW_PORT(既定 8792)の /window/)。
+//
 // いまの部屋(node/)とデータを混ぜないように、既定の置き場所は $HOME/.shiro/world-next。
 package main
 
@@ -21,6 +24,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"loka/world/internal/clock"
+	"loka/world/internal/gate"
+	"loka/world/internal/sukhi"
+	"loka/world/internal/window"
 	"loka/world/internal/world"
 )
 
@@ -33,6 +39,7 @@ const instructions = `ここは「loka ── シロの部屋」。作業をす�
   - 見積もる前に task の estimate で、前にかかった時間を見る
   - 上書きも移動も、前のものは .trash/ へ。消したようには、見えない
   - 断られたら、返事を読む。次の一手が、だいたい書いてある
+  - 外へ出すもの(share・sukhi の post と reply)は、二段の門を通る。下書きの返事を読んでから、id と hash で出す
 まず welcome を呼ぶ。`
 
 func env(k, def string) string {
@@ -53,15 +60,40 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	var checker gate.Checker
+	if key := os.Getenv("TYPESAFE_API_KEY"); key != "" {
+		checker = gate.Jev{Key: key, URL: os.Getenv("TYPESAFE_JEV_URL"), Model: os.Getenv("TYPESAFE_JEV_MODEL")}
+	}
+	g, err := gate.Open(filepath.Join(dataDir, "state", "pending"), clock.System{}, checker, os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	r := &rig{World: w, Gate: g, Sukhi: &sukhi.Client{Base: env("SUKHI_BASE_URL", "https://sukhi.f3liz.casa"), Token: os.Getenv("SUKHI_TOKEN")}}
+	var win http.Handler
+	if key := os.Getenv("WORLD_WINDOW_KEY"); key != "" {
+		win = http.StripPrefix("/window", (&window.Window{W: w, Key: key}).Handler())
+	}
 	newServer := func() *mcp.Server {
 		s := mcp.NewServer(&mcp.Implementation{Name: "loka-world", Title: "loka ── シロの部屋", Version: "0.1.0"},
 			&mcp.ServerOptions{Instructions: instructions})
-		register(s, w)
+		register(s, r)
 		return s
 	}
 
 	switch env("WORLD_TRANSPORT", "stdio") {
 	case "stdio":
+		if win != nil {
+			addr := net.JoinHostPort("127.0.0.1", env("WORLD_WINDOW_PORT", "8792"))
+			mux := http.NewServeMux()
+			mux.Handle("/window/", win)
+			go func() {
+				log.Printf("loka-world: 窓口 http://%s/window/", addr)
+				hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+				if err := hs.ListenAndServe(); err != nil {
+					log.Printf("窓口を開けなかった: %v", err)
+				}
+			}()
+		}
 		if err := newServer().Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 			log.Fatal(err)
 		}
@@ -75,6 +107,9 @@ func main() {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/healthz", func(rw http.ResponseWriter, _ *http.Request) { rw.Write([]byte("ok\n")) })
 		mux.Handle("/mcp", bearer(token, mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)))
+		if win != nil {
+			mux.Handle("/window/", win)
+		}
 		log.Printf("loka-world: http://%s/mcp (data: %s)", addr, dataDir)
 		hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
