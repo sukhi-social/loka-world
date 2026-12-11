@@ -100,3 +100,35 @@ func TestParseTrialPath(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckCond(t *testing.T) {
+	cases := []struct {
+		expr   string
+		result any
+		want   bool
+	}{
+		{"len(result) > 0", []any{"a"}, true},
+		{"len(result) > 0", []any{}, false},
+		{`result["connected"]`, map[string]any{"connected": true}, true},
+		{`any([m["from"] == "kuro43_" for m in result])`, []map[string]string{{"from": "x"}, {"from": "kuro43_"}}, true},
+		{"result == None", nil, true},
+	}
+	for _, c := range cases {
+		got, err := CheckCond(c.expr, c.result)
+		if err != nil || got != c.want {
+			t.Errorf("%s: got %v, %v", c.expr, got, err)
+		}
+	}
+	if _, err := CheckCond(`load("x", "y")`, nil); err == nil {
+		t.Error("文は読めないはず")
+	}
+	if _, err := CheckCond("[i for i in range(10000000)]", nil); err == nil {
+		t.Error("手数の上限で止まるはず")
+	}
+	if err := ValidCond("len(result"); err == nil {
+		t.Error("壊れた式は預からないはず")
+	}
+	if err := ValidCond(""); err == nil {
+		t.Error("空は預からないはず")
+	}
+}

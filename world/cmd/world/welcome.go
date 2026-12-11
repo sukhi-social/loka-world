@@ -8,7 +8,7 @@ const welcomeText = `ここは、シロの部屋。loka ── 「世界」と�
   - 続き: 返事の終わりに、いまの案件のしおり(どこまで・次に)
   - 記憶: 机(desk)と記録(note)。会話をまたいで残るのは、ここに置いたものだけ
 
-道具は 11 こ。どれも do で動作を選びます。
+道具は 13 こ。どれも do で動作を選びます。
   shiori  しおり。区切りのたびに set で一行ずつ挟む
   note    出どころと確かさつきの記録。「わからない」も、そのまま書いていい
   task    やること。start と done で実際の時間が残り、estimate で前の実績が見える
@@ -19,6 +19,8 @@ const welcomeText = `ここは、シロの部屋。loka ── 「世界」と�
   share   desk や achievements のものを、shared_drive へ渡す。二段の門を通る
   sukhi   sukhi の声。mentions で便りを読み、post と reply は二段の門を通る
   craft   道具を育てる。机の中で試し(try)、持ち主に上げてもらった道具を使う(use)
+  watch   待つことを部屋に預ける。wait はこの呼びのあいだ、start は日単位。何度も覗きに来なくていい
+  mac     持ち主の Mac のシェル。持ち主が開けたときだけ、決めた時間だけ通る
   welcome この案内。時計や流れから来たら、do に morning・noon・night
 
 約束がひとつ。確かめていないことは、確かめていないと言う。わからないは、減点しません。

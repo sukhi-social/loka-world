@@ -98,7 +98,7 @@ $WORLD_DATA/
 前回の作業は、30 分以上あいたら「別の作業」とみなす。同じ作業の中の呼びと呼びのあいだは、
 経過として出さない(それはノイズになる)。
 
-## 6. 道具(11こ)
+## 6. 道具(13こ)
 
 | 道具 | 動作 | 段 |
 | --- | --- | --- |
@@ -113,9 +113,11 @@ $WORLD_DATA/
 | `share` | draft・accept。desk か achievements のファイルを shared_drive へ移す | L5 |
 | `sukhi` | mentions(L1)/ post・reply(L5)。返信は元より広げない | L1・L5 |
 | `craft` | list(L1)/ try・propose・use(L2)。試しの道具は机の中だけで動く | L1・L2 |
+| `watch` | list・wait(L1)/ start・take・stop(L2)。見に行けるのは読むだけののぞき口 | L1・L2 |
+| `mac` | status(L1)/ exec(L7)。持ち主が開けたときだけ、決めた時間だけ | L1・L7 |
 
 道具は「家族」ひとつに一つ。`do` で動作を選ぶ。いまの部屋の `loka_tools` + `run_flow` の
-二段の呼び方はやめて、MCP の道具の列にそのまま並べる(11 なら選び間違いは起きにくい)。
+二段の呼び方はやめて、MCP の道具の列にそのまま並べる(13 なら選び間違いは起きにくい)。
 
 L5 の道具は二段の門を通る。一度目は下書きで、何も起きずに `id` と `hash` が返る。同じ引数に
 `id` と `hash` を添えた二度目で、一度だけ動く。hash はいまの部屋(node/outgoing.mjs)と同じ作り方で、
@@ -131,7 +133,7 @@ Jev が止めたものは、出さずに `held` で返す。
   world_context の末尾で「持ち主が desk/〜 を見た(理由: 〜)」と知らせる。
   いまの形: `share` と `sukhi` の道具、`internal/gate`・`internal/sukhi`・`internal/window`。
   窓口は WORLD_WINDOW_KEY があるときだけ開く。公開の日記を見せる面は、日記を移すまで(段階 5)待つ。
-- **段階 3(このブランチ)**: シロの朝・昼・夜の定期実行に、復習(朝・昼)と夜の片づけ(夜)を割り当てる。
+- **段階 3(済み、PR #4)**: シロの朝・昼・夜の定期実行に、復習(朝・昼)と夜の片づけ(夜)を割り当てる。
   あわせて、道具の育て方を入れる。試しの道具は `desk/<案件>/tools/` で育て、箱の中でだけ動かす
   (机のほかには触れない)。人が確かめたら、成果の道具として上げる。上げる道具も、断り文と
   world_context の約束を守る。
@@ -139,7 +141,18 @@ Jev が止めたものは、出さずに `held` で返す。
   「loka の welcome を do: morning で呼び、並んだ分を果たして、終わったら帰る」。
   道具の言葉は、いまは Starlark(Go で動き、外へ出る道が無い)。上げるのは窓口から、本文の sha256 を確かめて。
   sara が型の検査を持ったら、道具の言葉を sara に替えることを考える(§8)。
-- **段階 4**: OAuth 2.1 と sukhi でのサインイン。見張り(watch)と待ち(wait)。Mac の扉。
+- **段階 4(このブランチ)**: OAuth 2.1 と sukhi でのサインイン。見張り(watch)と待ち(wait)。Mac の扉。
+  いまの形: `internal/auth` が入口(登録・同意・鍵)。道の名前は前の部屋(node/oauth.mjs)と同じにして、
+  Claude などの登録はそのまま来られる。前の部屋から変えたのは四つ: PKCE(S256)はいつも要る、
+  鍵はそのものではなく sha256 だけを残す、合言葉を続けて 5 回間違えると 10 分受け付けない、
+  redirect_uri は https か手元の http だけ。同意は合言葉か sukhi でのログインで、sukhi では読むだけの鍵を借り、
+  だれかを確かめたらすぐ返す。入れるのは持ち主と WORLD_ALLOWED_ACCOUNTS のアカウントだけ。
+  見張りは `watch`。条件(until)は Starlark の式で、result が使える。部屋の時計が 30 秒ごとに回し、
+  届いたら world_context の終わりに「見張り: …が届いた」と出る。見に行けるのは、読むだけののぞき口
+  (mentions・tasks・reviews・file・mac)だけで、何かを書く見張りは作らない。
+  Mac の扉は `internal/macdoor`。前の部屋の agent(mac/loka-mac-agent.mjs)が、そのまま繋がる。
+  持ち主が Mac で agent を起動して sukhi でログインしたときだけ、決めた時間(12 時間まで)開く。
+  命令には理由が要り、理由と一緒に `state/mac_exec.log` に残る。
 - **段階 5**: いまの部屋(node/・ruby/)を引く。データの引っ越し(desk・library などはそのまま、
   tasks と日記は変換)。
 

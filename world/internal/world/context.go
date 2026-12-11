@@ -11,15 +11,16 @@ import (
 // 長い文脈は、はじめと終わりがいちばん効く。だから、時刻と経過を「はじめ」に、
 // しおりを「終わり」に置く。
 type Context struct {
-	Now        clock.Now   `json:"now"`
-	Visit      Visit       `json:"visit"`
-	Shiori     *ShioriView `json:"shiori,omitempty"`
-	ReviewsDue int         `json:"reviews_due"`
-	OpenTasks  int         `json:"open_tasks"`
-	Body       *BodyView   `json:"body,omitempty"`
-	Peeks      []PeekView  `json:"peeks,omitempty"`      // 人の窓口からのぞかれたこと(まだ知らせていないもの)
-	PeeksMore  int         `json:"peeks_more,omitempty"` // 知らせきれなかった数
-	Promoted   []string    `json:"promoted,omitempty"`   // 持ち主が上げた道具(まだ知らせていないもの)
+	Now        clock.Now    `json:"now"`
+	Visit      Visit        `json:"visit"`
+	Shiori     *ShioriView  `json:"shiori,omitempty"`
+	ReviewsDue int          `json:"reviews_due"`
+	OpenTasks  int          `json:"open_tasks"`
+	Body       *BodyView    `json:"body,omitempty"`
+	Peeks      []PeekView   `json:"peeks,omitempty"`      // 人の窓口からのぞかれたこと(まだ知らせていないもの)
+	PeeksMore  int          `json:"peeks_more,omitempty"` // 知らせきれなかった数
+	Promoted   []string     `json:"promoted,omitempty"`   // 持ち主が上げた道具(まだ知らせていないもの)
+	Watches    []WatchReady `json:"watches,omitempty"`    // 受け取りを待っている見張り
 }
 
 // Observe は、いまの呼びを記録して、world_context を組む。道具の呼びごとに一度だけ呼ぶ。
@@ -48,6 +49,9 @@ func (w *World) Observe() (Context, error) {
 	}
 	if names, err := w.unseenPromotionsLocked(); err == nil {
 		c.Promoted = names
+	}
+	if ready, err := w.readyWatchesLocked(); err == nil {
+		c.Watches = ready
 	}
 	return c, nil
 }
@@ -87,6 +91,14 @@ func (c Context) Tail() string {
 	}
 	for _, n := range c.Promoted {
 		fmt.Fprintf(&b, "窓口: 持ち主が道具 %s を上げた。craft の use で使える\n", n)
+	}
+	for i, x := range c.Watches {
+		if i == 3 {
+			fmt.Fprintf(&b, "見張り: ほかに %d 件が届いている。watch の list で見る\n", len(c.Watches)-3)
+			break
+		}
+		word := map[string]string{"fired": "届いた", "expired": "期限が来た", "failed": "止まった"}[x.State]
+		fmt.Fprintf(&b, "見張り: 「%s」が%s。watch の take(id %s)で受け取る\n", x.Name, word, x.ID)
 	}
 	fmt.Fprintf(&b, "やること: %d件ひらいている / 復習: %d枚の期限が来ている\n", c.OpenTasks, c.ReviewsDue)
 	if c.Shiori != nil {
