@@ -155,6 +155,11 @@ Jev が止めたものは、出さずに `held` で返す。
   命令には理由が要り、理由と一緒に `state/mac_exec.log` に残る。
 - **段階 5**: いまの部屋(node/・ruby/)を引く。データの引っ越し(desk・library などはそのまま、
   tasks と日記は変換)。
+  引っ越しの道具は `cmd/world-migrate`(`internal/movein`)。前の部屋は読むだけで、運び先は空の別の場所だけ。
+  鍵や合言葉は運ばず、運ばなかったものは理由つきで `state/moved-in.json` に残す。日記は書庫の `diary/` へ。
+  新しい部屋のイメージは `world/Dockerfile`、焼くのは `deploy/release-world.sh`(焼くだけで、切り替えない)。
+  本番の切り替えは `docs/cutover.md` の手順で、本番に触る手順ごとに持ち主の OK をもらって進める。
+  node/・ruby/ を片付けるのは、新しい部屋でしばらく暮らしてから、別の PR で。
 
 ## 8. まだ決めていないこと
 

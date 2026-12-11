@@ -42,7 +42,9 @@ WORLD_TRANSPORT=http WORLD_PUBLIC_URL=https://loka.example WORLD_PASSPHRASE=合�
 | `internal/craft` | 道具を育てる箱。Starlark の試しの道具を、その案件の机の中だけで動かす。見張りの条件もここで読む |
 | `internal/auth` | 入口。OAuth 2.1 の認可サーバーと、/mcp の鍵の確かめ |
 | `internal/macdoor` | Mac の扉。agent の long-poll と、期限つきの鍵 |
+| `internal/movein` | 前の部屋からの引っ越し。読むだけで運び、運ばなかったものは理由つきで残す |
 | `cmd/world` | MCP の入口。13 この道具と、部屋の時計(見張り) |
+| `cmd/world-migrate` | 引っ越しの道具(下の段階5) |
 
 ## どの返事にも
 
@@ -87,3 +89,18 @@ LOKA_URL=https://loka.example node mac/loka-mac-agent.mjs --hours 2
 
 ブラウザで sukhi にログインし、持ち主と確かめられたら、決めた時間だけ `mac` の `exec` が通る。
 命令はすべて Mac の端末に表示され、理由と一緒に `state/mac_exec.log` に残る。部屋を立ち上げなおすと閉じる。
+
+## 前の部屋からの引っ越し(段階5)
+
+`world-migrate` が、前の部屋(node/・ruby/)の住人ひとり分の持ち物を、新しい部屋へ運ぶ。
+前の部屋は読むだけで、運び先は空か、まだ無い場所だけ。鍵や合言葉は運ばない。
+
+```sh
+go run ./cmd/world-migrate -from /path/to/old/data -to /path/to/new/data -account kuro43_ -dry-run
+go run ./cmd/world-migrate -from /path/to/old/data -to /path/to/new/data -account kuro43_
+```
+
+部屋の四つの場所はそのまま、日記は `library/diary/` へ、タスクは新しい形に書き直す。
+運ばなかったものは、理由と一緒に `state/moved-in.json` に残る。
+
+イメージは `Dockerfile`(`world` と `world-migrate` が入る)。本番の切り替えは `../docs/cutover.md`。
