@@ -107,6 +107,7 @@ Voices, ears, Zulip and the job runner have their own settings in [Reference](#r
 | `screens/`, `shell/` | Prototypes: the portal pages in Racket, and a thin Rust shell for MCP and auth. | `bash shell/e2e/run.sh` (after `cargo build`) |
 | `runner/` | The rootless Podman job runner that runs on the host. | `python3 runner/test_runner.py` |
 | `mac/` | The agent that opens the Mac shell door. | |
+| `world/` | The redesign, built from scratch in Go (see `docs/world-design.md`). Lives beside the current room and keeps its data apart. | `cd world && go test ./...` |
 | `bin/`, `deploy/` | Start locally; build and deploy. | |
 
 Things that are easy to break by accident:
