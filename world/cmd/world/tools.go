@@ -1,6 +1,6 @@
 package main
 
-// 道具の取り次ぎ。見える道具は 11 個(docs/world-design.md §6)。
+// 道具の取り次ぎ。見える道具は 13 個(docs/world-design.md §6)。
 // 家族ごとに一つ、動作は do で選ぶ。schema は固く(enum と required)、
 // 断り文は次の一手を名指す。
 
@@ -16,6 +16,7 @@ import (
 
 	"loka/world/internal/craft"
 	"loka/world/internal/gate"
+	"loka/world/internal/macdoor"
 	"loka/world/internal/sukhi"
 	"loka/world/internal/world"
 )
@@ -50,13 +51,23 @@ type in struct {
 	StatusID   string         `json:"status_id"`
 	Name       string         `json:"name"`
 	Args       map[string]any `json:"args"`
+	Probe      string         `json:"probe"`
+	Until      string         `json:"until"`
+	Every      int            `json:"every"`
+	Days       int            `json:"days"`
+	Seconds    int            `json:"seconds"`
+	Cmd        string         `json:"cmd"`
+	Cwd        string         `json:"cwd"`
+	Reason     string         `json:"reason"`
+	Timeout    int            `json:"timeout_seconds"`
 }
 
-// rig は、道具が触れるもの: 部屋の記録、二段の門、sukhi の声。
+// rig は、道具が触れるもの: 部屋の記録、二段の門、sukhi の声、Mac の扉。
 type rig struct {
 	*world.World
 	Gate  *gate.Gate
 	Sukhi *sukhi.Client
+	Mac   *macdoor.Door // nil なら、この部屋に Mac の扉は無い(stdio のとき)
 }
 
 type prop = map[string]any
@@ -431,6 +442,8 @@ func tools() []tool {
 				return nil, badDo("craft", a.Do, "list", "try", "propose", "use")
 			},
 		},
+		watchTool(),
+		macTool(),
 	}
 }
 

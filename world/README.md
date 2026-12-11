@@ -10,6 +10,7 @@ cd world
 go test ./...
 WORLD_DATA=/tmp/world go run ./cmd/world                                  # stdio で待つ
 WORLD_TRANSPORT=http WORLD_TOKEN=合鍵 go run ./cmd/world                   # http://127.0.0.1:8791/mcp
+WORLD_TRANSPORT=http WORLD_PUBLIC_URL=https://loka.example WORLD_PASSPHRASE=合言葉 go run ./cmd/world  # 入口つき
 ```
 
 | 変数 | 使いみち |
@@ -17,7 +18,12 @@ WORLD_TRANSPORT=http WORLD_TOKEN=合鍵 go run ./cmd/world                   # h
 | `WORLD_DATA` | 部屋と記録の置き場所(既定 `$HOME/.shiro/world-next`) |
 | `WORLD_TIMEZONE` | 時刻のタイムゾーン(既定 `Asia/Seoul`) |
 | `WORLD_TRANSPORT` | `stdio`(既定)か `http` |
-| `WORLD_TOKEN` | http のときの合鍵(bearer)。無いと起動しない |
+| `WORLD_TOKEN` | http のときの合鍵(bearer)。入口を開かないなら要る。入口を開いても、前からの合鍵として通る |
+| `WORLD_PUBLIC_URL` | 外から見えるこの部屋の URL。あると入口(OAuth 2.1)が開く |
+| `WORLD_PASSPHRASE` | 入口の同意の合言葉。無ければ、sukhi でのログインだけ |
+| `WORLD_OWNER` / `WORLD_ALLOWED_ACCOUNTS` | 持ち主の sukhi アカウント(既定 `kuro43_`)と、ほかに入ってよいアカウント(カンマ区切り) |
+| `WORLD_SUKHI_LOGIN` / `WORLD_MAC` | `off` で、sukhi でのログイン / Mac の扉を閉じる(既定はどちらも開く) |
+| `SUKHI_CLIENT_ID` / `SUKHI_CLIENT_SECRET` | sukhi のログイン用の登録。無ければ、はじめて使うときに部屋が自分で登録する |
 | `WORLD_HOST` / `WORLD_PORT` | http の待ち受け(既定 `127.0.0.1:8791`) |
 | `WORLD_WINDOW_KEY` | 持ち主の窓口の鍵。あると `/window/` が開く(stdio のときは `127.0.0.1:WORLD_WINDOW_PORT`、既定 8792) |
 | `SUKHI_BASE_URL` / `SUKHI_TOKEN` | sukhi の広場と声の鍵(既定 `https://sukhi.f3liz.casa`)。鍵が無いと sukhi は断る |
@@ -33,8 +39,10 @@ WORLD_TRANSPORT=http WORLD_TOKEN=合鍵 go run ./cmd/world                   # h
 | `internal/gate` | 二段の門。下書き → 確かめて一度だけ出す。秘密の形と Jev の検査。hash はいまの部屋と同じ |
 | `internal/sukhi` | sukhi(Mastodon 互換)への声。返信は元より広げない |
 | `internal/window` | 持ち主の窓口。shared_drive を見る、机は理由を書いてのぞく |
-| `internal/craft` | 道具を育てる箱。Starlark の試しの道具を、その案件の机の中だけで動かす |
-| `cmd/world` | MCP の入口。11 この道具 |
+| `internal/craft` | 道具を育てる箱。Starlark の試しの道具を、その案件の机の中だけで動かす。見張りの条件もここで読む |
+| `internal/auth` | 入口。OAuth 2.1 の認可サーバーと、/mcp の鍵の確かめ |
+| `internal/macdoor` | Mac の扉。agent の long-poll と、期限つきの鍵 |
+| `cmd/world` | MCP の入口。13 この道具と、部屋の時計(見張り) |
 
 ## どの返事にも
 
@@ -59,3 +67,23 @@ WORLD_TRANSPORT=http WORLD_TOKEN=合鍵 go run ./cmd/world                   # h
 道具から見えるのは、その案件の机(`desk/<project>/`)の下だけで、`tools/` には書けない。5 秒と歩数に上限がある。
 `propose` で頼むと、持ち主が窓口で本文を読み、確かめた印をつけて上げる。上がった道具は
 `state/tools/` に写り、住人の手では書き換えられない。`use` で、どの案件の机でも使える。
+
+## 入口・見張り・Mac の扉(段階4)
+
+`WORLD_PUBLIC_URL` を渡すと、http の口に入口が開く。Claude などは `/.well-known/oauth-protected-resource` から
+入口を見つけ、`/oauth/register` で登録し、同意の画面で合言葉か sukhi でのログインを済ませて鍵をもらう。
+PKCE(S256)はいつも要る。鍵は 90 日、refresh は 365 日で、refresh は使うたびに新しくなる。
+部屋には鍵の sha256 だけが残る(`state/oauth/tokens.json`)。
+
+待つことは `watch` に預ける。`wait` はひとつの呼びのあいだ(55 秒まで)、`start` は日単位で、部屋の時計が
+`every` 秒ごとにのぞき口を見に行く。条件は Starlark の式で、たとえば `len(result) > 0`。
+届いたら、どの返事の終わりにも「見張り: …が届いた」と出るので、`take` で受け取る。
+
+Mac の扉は、持ち主が Mac で agent を起動したときだけ開く:
+
+```sh
+LOKA_URL=https://loka.example node mac/loka-mac-agent.mjs --hours 2
+```
+
+ブラウザで sukhi にログインし、持ち主と確かめられたら、決めた時間だけ `mac` の `exec` が通る。
+命令はすべて Mac の端末に表示され、理由と一緒に `state/mac_exec.log` に残る。部屋を立ち上げなおすと閉じる。

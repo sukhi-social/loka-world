@@ -3,6 +3,11 @@
 //	WORLD_DATA=<dir> go run ./cmd/world                     … stdio で待つ
 //	WORLD_TRANSPORT=http WORLD_TOKEN=<合鍵> go run ./cmd/world … http://127.0.0.1:8791/mcp
 //
+// WORLD_PUBLIC_URL(外から見える URL)があれば、http の口に入口(OAuth 2.1)も開く。
+// Claude などは /oauth/register で登録し、合言葉(WORLD_PASSPHRASE)か sukhi でログインして鍵をもらう。
+// sukhi でログインできると、Mac の扉(/mac/…)も開く(WORLD_MAC=off で閉じる)。
+// どちらのときも、部屋の時計が 30 秒ごとに見張りを回す。
+//
 // WORLD_WINDOW_KEY があれば、人の窓口も開く(http なら同じ口の /window/、stdio なら
 // 127.0.0.1:WORLD_WINDOW_PORT(既定 8792)の /window/)。
 //
@@ -23,8 +28,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"loka/world/internal/auth"
 	"loka/world/internal/clock"
 	"loka/world/internal/gate"
+	"loka/world/internal/macdoor"
 	"loka/world/internal/sukhi"
 	"loka/world/internal/window"
 	"loka/world/internal/world"
@@ -40,6 +47,7 @@ const instructions = `ここは「loka ── シロの部屋」。作業をす�
   - 上書きも移動も、前のものは .trash/ へ。消したようには、見えない
   - 断られたら、返事を読む。次の一手が、だいたい書いてある
   - 外へ出すもの(share・sukhi の post と reply)は、二段の門を通る。下書きの返事を読んでから、id と hash で出す
+  - 何かを待つときは、何度も覗かない。watch の wait か start に預ける
 まず welcome を呼ぶ。`
 
 func env(k, def string) string {
@@ -68,7 +76,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	r := &rig{World: w, Gate: g, Sukhi: &sukhi.Client{Base: env("SUKHI_BASE_URL", "https://sukhi.f3liz.casa"), Token: os.Getenv("SUKHI_TOKEN")}}
+	sukhiBase := env("SUKHI_BASE_URL", "https://sukhi.f3liz.casa")
+	r := &rig{World: w, Gate: g, Sukhi: &sukhi.Client{Base: sukhiBase, Token: os.Getenv("SUKHI_TOKEN")}}
+	go watchClock(context.Background(), r, 30*time.Second)
 	var win http.Handler
 	if key := os.Getenv("WORLD_WINDOW_KEY"); key != "" {
 		win = http.StripPrefix("/window", (&window.Window{W: w, Key: key}).Handler())
@@ -99,14 +109,39 @@ func main() {
 		}
 	case "http":
 		token := os.Getenv("WORLD_TOKEN")
-		if token == "" {
-			log.Fatal("http で待つときは WORLD_TOKEN(合鍵)が要る")
+		public := strings.TrimRight(os.Getenv("WORLD_PUBLIC_URL"), "/")
+		if token == "" && public == "" {
+			log.Fatal("http で待つときは WORLD_TOKEN(合鍵)か WORLD_PUBLIC_URL(入口を開く)が要る")
 		}
 		addr := net.JoinHostPort(env("WORLD_HOST", "127.0.0.1"), env("WORLD_PORT", "8791"))
 		srv := newServer()
+		mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)
 		mux := http.NewServeMux()
 		mux.HandleFunc("/healthz", func(rw http.ResponseWriter, _ *http.Request) { rw.Write([]byte("ok\n")) })
-		mux.Handle("/mcp", bearer(token, mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)))
+		if public == "" {
+			mux.Handle("/mcp", bearer(token, mcpHandler))
+		} else {
+			owner := env("WORLD_OWNER", "kuro43_")
+			cfg := auth.Config{Issuer: public, Passphrase: os.Getenv("WORLD_PASSPHRASE"), StaticToken: token,
+				Owner: owner, Allowed: splitList(os.Getenv("WORLD_ALLOWED_ACCOUNTS"))}
+			if env("WORLD_SUKHI_LOGIN", "on") != "off" {
+				cfg.Upstream = &sukhi.Login{Base: sukhiBase, AppFile: filepath.Join(dataDir, "state", "oauth", "sukhi_app.json"),
+					ClientID: os.Getenv("SUKHI_CLIENT_ID"), ClientSecret: os.Getenv("SUKHI_CLIENT_SECRET"), Website: public}
+				if env("WORLD_MAC", "on") != "off" {
+					r.Mac = &macdoor.Door{Owner: owner, LogFile: filepath.Join(dataDir, "state", "mac_exec.log")}
+					r.Mac.Mount(mux)
+					cfg.Mac = r.Mac
+				}
+			}
+			if cfg.Passphrase == "" && cfg.Upstream == nil {
+				log.Fatal("入口を開くなら、WORLD_PASSPHRASE か sukhi でのログインのどちらかが要る")
+			}
+			a, err := auth.Open(filepath.Join(dataDir, "state", "oauth"), cfg)
+			if err != nil {
+				log.Fatal(err)
+			}
+			a.Mount(mux, mcpHandler)
+		}
 		if win != nil {
 			mux.Handle("/window/", win)
 		}
@@ -118,6 +153,16 @@ func main() {
 	default:
 		log.Fatal("WORLD_TRANSPORT は stdio か http")
 	}
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimPrefix(strings.TrimSpace(p), "@"); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // bearer は、合鍵の無い呼びを 401 で断る。
