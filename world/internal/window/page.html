@@ -49,6 +49,11 @@
     </form>
   </div>
 
+  <h2>上げてほしいと頼まれた道具</h2>
+  {{if .Pending}}<ul>{{range .Pending}}<li><a href="craft?name={{.Name}}">{{.Name}}</a> <span class="muted">({{.Project}}・{{.At}})</span> {{.Note}}{{if .Changed}} <span class="note">頼んだあとに変わっている</span>{{end}}</li>{{end}}</ul>
+  {{else}}<p class="muted">いまは無い。</p>{{end}}
+  {{if .Promoted}}<p class="muted">上がった道具: {{range $i, $p := .Promoted}}{{if $i}}・{{end}}{{$p.Name}}{{end}}</p>{{end}}
+
   <h2>のぞいた跡</h2>
   {{if .Peeks}}<ul>{{range .Peeks}}<li>{{.Path}} <span class="muted">({{.Ago}}・理由: {{.Reason}})</span></li>{{end}}</ul>
   {{else}}<p class="muted">まだ無い。</p>{{end}}
@@ -64,6 +69,25 @@
       <button>のぞく</button>
     </form>
   </div>
+  <p><a href="./">← 窓口へ</a></p>
+
+{{else if eq .Mode "craft"}}
+  {{with .Craft}}
+  <p>道具 <strong>{{.Name}}</strong> <span class="muted">(desk/{{.Project}} で育った・{{.At}} に頼まれた)</span></p>
+  <p>{{.Note}}</p>
+  {{end}}
+  <p class="muted">本文を読んでから上げてください。上がった道具は、住人がどの案件の机でも使えます(触れるのは、その机の中だけ)。</p>
+  <pre>{{.Text}}</pre>
+  {{if not .Message}}{{with .Craft}}
+  <div class="card">
+    <form method="post" action="craft/promote">
+      <input type="hidden" name="name" value="{{.Name}}">
+      <input type="hidden" name="sha" value="{{.SHA256}}">
+      <label><input type="checkbox" name="confirm" value="yes" required> 本文を読んで、確かめた</label>
+      <p><button>上げる</button></p>
+    </form>
+  </div>
+  {{end}}{{end}}
   <p><a href="./">← 窓口へ</a></p>
 
 {{else}}

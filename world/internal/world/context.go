@@ -19,6 +19,7 @@ type Context struct {
 	Body       *BodyView   `json:"body,omitempty"`
 	Peeks      []PeekView  `json:"peeks,omitempty"`      // 人の窓口からのぞかれたこと(まだ知らせていないもの)
 	PeeksMore  int         `json:"peeks_more,omitempty"` // 知らせきれなかった数
+	Promoted   []string    `json:"promoted,omitempty"`   // 持ち主が上げた道具(まだ知らせていないもの)
 }
 
 // Observe は、いまの呼びを記録して、world_context を組む。道具の呼びごとに一度だけ呼ぶ。
@@ -44,6 +45,9 @@ func (w *World) Observe() (Context, error) {
 	}
 	if ps, more, err := w.unseenPeeksLocked(); err == nil {
 		c.Peeks, c.PeeksMore = ps, more
+	}
+	if names, err := w.unseenPromotionsLocked(); err == nil {
+		c.Promoted = names
 	}
 	return c, nil
 }
@@ -80,6 +84,9 @@ func (c Context) Tail() string {
 	}
 	if c.PeeksMore > 0 {
 		fmt.Fprintf(&b, "窓口: ほかに %d 回のぞかれている\n", c.PeeksMore)
+	}
+	for _, n := range c.Promoted {
+		fmt.Fprintf(&b, "窓口: 持ち主が道具 %s を上げた。craft の use で使える\n", n)
 	}
 	fmt.Fprintf(&b, "やること: %d件ひらいている / 復習: %d枚の期限が来ている\n", c.OpenTasks, c.ReviewsDue)
 	if c.Shiori != nil {
