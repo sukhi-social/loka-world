@@ -3,6 +3,7 @@
 // 見せるもの: shared_drive(住人が二段の門を通して出したもの)と、のぞいた跡。
 // のぞくもの: 机・書庫・成果は、理由を添えてはじめて開く。開いたことは、時刻と理由つきで
 // 部屋の記録に残り、次の返事の終わりで住人(AI)に知らされる。
+// 上げるもの: 住人が「上げてほしい」と頼んだ道具。本文を読み、確かめた印をつけてはじめて上がる(段階 3)。
 // 見せないもの: .trash、部屋の記録(state)。
 //
 // 中身は、いつも文字として見せる(HTML として開かない)。差し込む値は html/template がエスケープする。
@@ -69,7 +70,10 @@ type view struct {
 	Text     string
 	Trunc    bool
 	IsFile   bool
-	Mode     string // home・shared・peek・ask
+	Mode     string // home・shared・peek・ask・craft
+	Pending  []world.Proposal
+	Promoted []world.Promoted
+	Craft    *world.Proposal
 	Up       string // ひとつ上への道(無ければ空)
 	Areas    []string
 }
@@ -82,6 +86,8 @@ func (wd *Window) Handler() http.Handler {
 	mux.HandleFunc("POST /logout", wd.logout)
 	mux.HandleFunc("GET /shared", wd.need(wd.shared))
 	mux.HandleFunc("GET /peek", wd.need(wd.peek))
+	mux.HandleFunc("GET /craft", wd.need(wd.craftView))
+	mux.HandleFunc("POST /craft/promote", wd.need(wd.promote))
 	return headers(mux)
 }
 
@@ -118,13 +124,75 @@ func (wd *Window) home(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := view{Title: "窓口", SignedIn: true, Mode: "home", Areas: Peekable}
+	if n := r.URL.Query().Get("promoted"); n != "" {
+		v.Message = "道具 " + n + " を上げた。住人には次の返事で伝わる"
+	}
 	if es, err := wd.W.Room.Tree("shared_drive", 3); err == nil {
 		for _, e := range es {
 			v.Shared = append(v.Shared, entry{Name: e.Path, Href: "shared?path=" + url.QueryEscape(e.Path), Dir: e.Dir, Size: e.Size})
 		}
 	}
 	v.Peeks, _ = wd.W.Peeks(10)
+	v.Pending, _ = wd.W.CraftPending()
+	v.Promoted, _ = wd.W.CraftPromoted()
 	wd.render(rw, http.StatusOK, v)
+}
+
+// craftView は、上げてほしいと頼まれた道具の本文を見せる。読んだ本文の sha256 を、上げる form に添える。
+// 道具は住人の机にあるので、本文を開くことも、のぞきとして残す。
+func (wd *Window) craftView(rw http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	pending, err := wd.W.CraftPending()
+	if err != nil {
+		wd.render(rw, http.StatusInternalServerError, view{Title: "窓口", SignedIn: true, Mode: "home", Message: err.Error()})
+		return
+	}
+	for _, p := range pending {
+		if p.Name != name {
+			continue
+		}
+		_, _, src, err := wd.W.TrialSource(p.Path)
+		if err != nil {
+			wd.render(rw, http.StatusNotFound, view{Title: "窓口", SignedIn: true, Mode: "home", Message: err.Error()})
+			return
+		}
+		_ = wd.W.LogPeek(p.Path, "上げてほしいと頼まれた道具を読む")
+		cur := p
+		cur.SHA256 = shaOf(src)
+		wd.render(rw, http.StatusOK, view{Title: "道具 " + p.Name, SignedIn: true, Mode: "craft", Craft: &cur, Text: string(src), IsFile: true,
+			Message: changedNote(p, cur.SHA256)})
+		return
+	}
+	wd.render(rw, http.StatusNotFound, view{Title: "窓口", SignedIn: true, Mode: "home", Message: "その道具は頼まれていない"})
+}
+
+func changedNote(p world.Proposal, now string) string {
+	if p.SHA256 != now {
+		return "頼まれたあとに中身が変わっている。このままでは上げられない(住人に、もう一度頼んでもらう)"
+	}
+	return ""
+}
+
+func shaOf(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+func (wd *Window) promote(rw http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(rw, "読めない", http.StatusBadRequest)
+		return
+	}
+	if r.PostForm.Get("confirm") != "yes" {
+		wd.render(rw, http.StatusBadRequest, view{Title: "窓口", SignedIn: true, Mode: "home", Message: "本文を読んだら、確かめた印をつけてから上げる"})
+		return
+	}
+	p, err := wd.W.CraftPromote(r.PostForm.Get("name"), r.PostForm.Get("sha"))
+	if err != nil {
+		wd.render(rw, http.StatusConflict, view{Title: "窓口", SignedIn: true, Mode: "home", Message: err.Error()})
+		return
+	}
+	http.Redirect(rw, r, "../?promoted="+url.QueryEscape(p.Name), http.StatusSeeOther)
 }
 
 func (wd *Window) login(rw http.ResponseWriter, r *http.Request) {

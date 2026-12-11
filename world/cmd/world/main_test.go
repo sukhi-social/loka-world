@@ -69,14 +69,14 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 	return r
 }
 
-func TestTenToolsWithStrictSchemas(t *testing.T) {
+func TestElevenToolsWithStrictSchemas(t *testing.T) {
 	cs := session(t)
 	res, err := cs.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Tools) != 10 {
-		t.Fatalf("want 10 tools, got %d", len(res.Tools))
+	if len(res.Tools) != 11 {
+		t.Fatalf("want 11 tools, got %d", len(res.Tools))
 	}
 	for _, tl := range res.Tools {
 		if tl.Description == "" {

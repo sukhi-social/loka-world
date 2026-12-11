@@ -1,6 +1,6 @@
 package main
 
-// 道具の取り次ぎ。見える道具は 10 個(docs/world-design.md §6)。
+// 道具の取り次ぎ。見える道具は 11 個(docs/world-design.md §6)。
 // 家族ごとに一つ、動作は do で選ぶ。schema は固く(enum と required)、
 // 断り文は次の一手を名指す。
 
@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"loka/world/internal/craft"
 	"loka/world/internal/gate"
 	"loka/world/internal/sukhi"
 	"loka/world/internal/world"
@@ -21,32 +22,34 @@ import (
 
 // in は、どの道具の引数も受ける袋。使わない欄は無視する。
 type in struct {
-	Do         string `json:"do"`
-	Project    string `json:"project"`
-	Where      string `json:"where"`
-	Next       string `json:"next"`
-	Text       string `json:"text"`
-	Source     string `json:"source"`
-	Sure       string `json:"sure"`
-	Q          string `json:"q"`
-	Limit      int    `json:"limit"`
-	Content    string `json:"content"`
-	ID         string `json:"id"`
-	WithDone   bool   `json:"with_done"`
-	Prompt     string `json:"prompt"`
-	Answer     string `json:"answer"`
-	KeepDays   int    `json:"keep_days"`
-	Recalled   string `json:"recalled"`
-	Grade      string `json:"grade"`
-	Path       string `json:"path"`
-	Depth      int    `json:"depth"`
-	To         string `json:"to"`
-	Who        string `json:"who"`
-	Word       string `json:"word"`
-	Note       string `json:"note"`
-	Hash       string `json:"hash"`
-	Visibility string `json:"visibility"`
-	StatusID   string `json:"status_id"`
+	Do         string         `json:"do"`
+	Project    string         `json:"project"`
+	Where      string         `json:"where"`
+	Next       string         `json:"next"`
+	Text       string         `json:"text"`
+	Source     string         `json:"source"`
+	Sure       string         `json:"sure"`
+	Q          string         `json:"q"`
+	Limit      int            `json:"limit"`
+	Content    string         `json:"content"`
+	ID         string         `json:"id"`
+	WithDone   bool           `json:"with_done"`
+	Prompt     string         `json:"prompt"`
+	Answer     string         `json:"answer"`
+	KeepDays   int            `json:"keep_days"`
+	Recalled   string         `json:"recalled"`
+	Grade      string         `json:"grade"`
+	Path       string         `json:"path"`
+	Depth      int            `json:"depth"`
+	To         string         `json:"to"`
+	Who        string         `json:"who"`
+	Word       string         `json:"word"`
+	Note       string         `json:"note"`
+	Hash       string         `json:"hash"`
+	Visibility string         `json:"visibility"`
+	StatusID   string         `json:"status_id"`
+	Name       string         `json:"name"`
+	Args       map[string]any `json:"args"`
 }
 
 // rig は、道具が触れるもの: 部屋の記録、二段の門、sukhi の声。
@@ -84,9 +87,18 @@ func tools() []tool {
 	return []tool{
 		{
 			name: "welcome", title: "部屋の案内", readOnly: true,
-			desc:   "はじめてこの部屋に繋いだとき、まず呼ぶ。部屋の約束と道具の短い案内。最後に、いまの案件のしおりが来る。呼んだあと、対話の中にいるなら、あなたのユーザーに「loka を使いますか?」とたずね、返事を待つ。",
-			schema: schema(nil, prop{}),
-			run:    func(ctx context.Context, w *rig, a in) (any, error) { return welcomeText, nil },
+			desc: "はじめてこの部屋に繋いだとき、まず呼ぶ。部屋の約束と道具の短い案内。最後に、いまの案件のしおりが来る。呼んだあと、対話の中にいるなら、あなたのユーザーに「loka を使いますか?」とたずね、返事を待つ。" +
+				"時計や流れ(定期実行)から来たなら、do に morning・noon・night を入れて呼ぶと、その分のやることが並ぶ。",
+			schema: schema(nil, prop{
+				"do": enum("guide: 部屋の案内(既定) / morning: 朝の分(復習・やること・しおり) / noon: 昼の分(復習) / night: 夜の分(片づけ・体・しおり)",
+					append([]string{"guide"}, world.Parts...)...),
+			}),
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
+				if a.Do == "" || a.Do == "guide" {
+					return welcomeText, nil
+				}
+				return w.Rhythm(a.Do)
+			},
 		},
 		{
 			name: "shiori", title: "しおり",
@@ -366,6 +378,58 @@ func tools() []tool {
 			desc:   "一日の終わりに、古いしおり・確かめていない記録・長く開いたままのやること・遅れた復習を見渡す。提案するだけで、何も消さない・変えない(L1)。",
 			schema: schema(nil, prop{}),
 			run:    func(ctx context.Context, w *rig, a in) (any, error) { return w.Tidy() },
+		},
+		{
+			name: "craft", title: "道具を育てる",
+			desc: "道具を育てる。試しの道具は desk/<project>/tools/<name>.star に Starlark で書く(desk の write で置く)。def run(args): を書き、返しは文字・数・真偽・list・dict。" +
+				"道具の中で使えるのは read(path)・ls(path)・write(path, text)・now()・json だけで、道は desk/<project>/ からの相対。箱の外・tools/ には書けない。5 秒と歩数に上限がある。" +
+				"try で試す(L2)。上げてほしくなったら propose で頼む(持ち主が窓口で本文を読んで上げる)。上がった道具は use で使う(L2)。list で一覧(L1)。",
+			schema: schema([]string{"do"}, prop{
+				"do":      enum("list: 試し・頼み中・上がった道具 / try: 試しの道具を動かす / propose: 上げてほしいと頼む / use: 上がった道具を動かす", "list", "try", "propose", "use"),
+				"path":    str("try・propose: desk/<project>/tools/<name>.star"),
+				"name":    str("use: 上がった道具の名前"),
+				"project": str("use: どの案件の机で動かすか(desk/<project>)"),
+				"args":    prop{"type": "object", "description": "try・use: run(args) に渡す引数"},
+				"note":    str("propose: 何をする道具か・なぜ上げたいか。持ち主が読む(200字まで)"),
+			}),
+			run: func(ctx context.Context, w *rig, a in) (any, error) {
+				switch a.Do {
+				case "list":
+					trials, err := w.CraftTrials()
+					if err != nil {
+						return nil, err
+					}
+					pending, err := w.CraftPending()
+					if err != nil {
+						return nil, err
+					}
+					promoted, err := w.CraftPromoted()
+					return map[string]any{"trials": trials, "proposed": pending, "promoted": promoted}, err
+				case "try":
+					project, name, src, err := w.TrialSource(a.Path)
+					if err != nil {
+						return nil, err
+					}
+					return craft.Run(ctx, w.Room, w.Clock.Now, project, name, src, a.Args)
+				case "propose":
+					p, err := w.CraftPropose(a.Path, a.Note)
+					if err != nil {
+						return nil, err
+					}
+					return map[string]any{"proposed": p, "next": "持ち主が窓口で本文を読んで上げる。上がると、返事の終わりで知らされる。それまで本文を変えると、頼みは古くなる"}, nil
+				case "use":
+					if err := craft.ValidProject(a.Project); err != nil {
+						return nil, err
+					}
+					src, p, err := w.PromotedSource(a.Name)
+					if err != nil {
+						return nil, err
+					}
+					r, err := craft.Run(ctx, w.Room, w.Clock.Now, a.Project, p.Name, src, a.Args)
+					return r, err
+				}
+				return nil, badDo("craft", a.Do, "list", "try", "propose", "use")
+			},
 		},
 	}
 }

@@ -33,7 +33,8 @@ WORLD_TRANSPORT=http WORLD_TOKEN=合鍵 go run ./cmd/world                   # h
 | `internal/gate` | 二段の門。下書き → 確かめて一度だけ出す。秘密の形と Jev の検査。hash はいまの部屋と同じ |
 | `internal/sukhi` | sukhi(Mastodon 互換)への声。返信は元より広げない |
 | `internal/window` | 持ち主の窓口。shared_drive を見る、机は理由を書いてのぞく |
-| `cmd/world` | MCP の入口。10 この道具 |
+| `internal/craft` | 道具を育てる箱。Starlark の試しの道具を、その案件の机の中だけで動かす |
+| `cmd/world` | MCP の入口。11 この道具 |
 
 ## どの返事にも
 
@@ -47,3 +48,14 @@ WORLD_TRANSPORT=http WORLD_TOKEN=合鍵 go run ./cmd/world                   # h
 引数が変わっていれば断る。秘密の形が見えたもの、検査できなかったものは `held` で止まる。
 
 窓口で机をのぞくと `peeks.jsonl` に理由と時刻が残り、住人の次の返事の終わりに「窓口: …」と一度だけ出る。
+
+## 朝・昼・夜と、道具の育て方(段階3)
+
+定期実行(cron やルーティン)から来た住人は、`welcome` を `do: morning`・`noon`・`night` で呼ぶ。
+朝は期限の来た復習・ひらいているやること・しおり、昼は復習、夜は夜の片づけと体のひとこと。
+同じ日の同じ分を二度呼ぶと「もう済んでいる」と添える。定期実行そのものは、部屋の外で組む。
+
+道具は `desk/<project>/tools/<name>.star` に Starlark で書き、`craft` の `try` で試す。
+道具から見えるのは、その案件の机(`desk/<project>/`)の下だけで、`tools/` には書けない。5 秒と歩数に上限がある。
+`propose` で頼むと、持ち主が窓口で本文を読み、確かめた印をつけて上げる。上がった道具は
+`state/tools/` に写り、住人の手では書き換えられない。`use` で、どの案件の机でも使える。
