@@ -54,6 +54,11 @@
   {{else}}<p class="muted">いまは無い。</p>{{end}}
   {{if .Promoted}}<p class="muted">上がった道具: {{range $i, $p := .Promoted}}{{if $i}}・{{end}}{{$p.Name}}{{end}}</p>{{end}}
 
+  <h2>きまり(sara の正本)</h2>
+  {{if .Rules}}<ul>{{range .Rules}}<li><a href="rule?name={{.Name}}">{{.Name}}</a></li>{{end}}</ul>
+  <p class="muted">いまは紙として置いているだけで、部屋は同じきまりを Go で動かしている。</p>
+  {{else}}<p class="muted">まだ無い。</p>{{end}}
+
   <h2>のぞいた跡</h2>
   {{if .Peeks}}<ul>{{range .Peeks}}<li>{{.Path}} <span class="muted">({{.Ago}}・理由: {{.Reason}})</span></li>{{end}}</ul>
   {{else}}<p class="muted">まだ無い。</p>{{end}}
@@ -88,6 +93,14 @@
     </form>
   </div>
   {{end}}{{end}}
+  <p><a href="./">← 窓口へ</a></p>
+
+{{else if eq .Mode "rule"}}
+  {{with .Rule}}
+  <p>きまり <strong>{{.Name}}</strong> <span class="muted">(sha256 {{.SHA256}})</span></p>
+  {{end}}
+  <p class="muted">これは正本です。部屋はいま、同じきまりを Go で動かしていて、下の例と同じ答えになることをテストで確かめています。変えたいときは、このファイルの差分で頼まれます。</p>
+  <pre>{{.Text}}</pre>
   <p><a href="./">← 窓口へ</a></p>
 
 {{else}}
