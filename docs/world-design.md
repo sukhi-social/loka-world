@@ -171,8 +171,9 @@ Jev が止めたものは、出さずに `held` で返す。
   動かす前に確かめられる。sara2wasip3 があれば育てている道具を wasm の箱で動かし、sara2go があれば
   確かめた道具を部屋に組み込める。どちらもまだないので、来たときに考える(Go から WASI P3 を
   動かせるかも、そのとき確かめる)。
-- 住人が決めたり変えたりしそうな判断(きまり)を sara で書く。いまは段1: 朝・昼・夜の分のきまりの正本を
-  `world/internal/world/rules/portion.sara` に置き、窓口(`/window/rule?name=portion`)で読めるようにした。
-  動かすのは同じきまりの Go(`portion.go` の `DefaultPortion`)で、正本の例と同じ答えになることをテストで
-  確かめている。変えたいときは正本の差分で頼み、持ち主が Go に写す。sara を部屋の中で動かす段2・3は、
-  cotta の準備を見てから。
+- 住人が決めたり変えたりしそうな判断(きまり)を sara で書く。朝・昼・夜の分のきまりは、正本を
+  `world/internal/world/rules/portion.sara` に置き、窓口(`/window/rule?name=portion`)で読める。
+  部屋が動かすのは、正本を sara2go(saralib-std)で Go にした `world/internal/rules/portion`。
+  作り直しは `world/internal/rules/sara2go.sh portion`(SARALIB と COTTA が要る)。正本の sha256 と例の答えを
+  テストで突き合わせるので、作り直し忘れは止まる。きまりが止まったときは、前の Go の決まり(`DefaultPortion`)で動く。
+  試しのきまりを机で育て、窓口で上げる道(Core の評価器)は、まだ。

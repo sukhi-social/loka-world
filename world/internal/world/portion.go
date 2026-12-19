@@ -1,13 +1,16 @@
 package world
 
-import "fmt"
+import (
+	"fmt"
+
+	"loka/world/internal/rules/portion"
+)
 
 // 朝・昼・夜の分の「きまり」。
 //
 // 正本は rules/portion.sara。部屋は数えた数(Scene)を渡し、きまりは手順の札を、出す順に返す。
-// 文言と、分に添える中身は部屋が持つ。いまは sara を動かす道がまだ無いので、
-// 同じきまりを DefaultPortion として Go で書き、portion.sara の例(expect)と同じ答えになることを
-// テストで確かめている(段1: 紙として置く)。
+// 文言と、分に添える中身は部屋が持つ。部屋が動かすのは、正本を sara2go で Go にしたもの
+// (world/internal/rules/portion)。きまりが止まったときだけ、DefaultPortion(前の Go の決まり)で動く。
 
 // Scene は、きまりに渡す「様子」。日付の引き算は部屋が済ませ、数だけを渡す。
 type Scene struct {
@@ -30,7 +33,35 @@ const (
 	StepTuckShiori Step = "しおりを挟む"
 )
 
-// DefaultPortion は、portion.sara の portion と同じきまり。
+// decidePortion は、きまりに様子を渡して手順を決める。きまりが止まったり、部屋の知らない札を返したりしたら、
+// DefaultPortion で動き、そのことを一行で返す。
+func decidePortion(s Scene) (steps []Step, note string) {
+	names, err := portion.Decide(s.Part, s.Reviews, s.Tasks, s.Shiori, s.Tidy)
+	if err == nil {
+		for _, n := range names {
+			st := Step(n)
+			if !knownStep(st) {
+				err = fmt.Errorf("知らない手順 %q", n)
+				break
+			}
+			steps = append(steps, st)
+		}
+	}
+	if err != nil {
+		return DefaultPortion(s), fmt.Sprintf("きまり portion が止まったので、いつもの形で(%v)", err)
+	}
+	return steps, ""
+}
+
+func knownStep(st Step) bool {
+	switch st {
+	case StepReview, StepPickTask, StepReadShiori, StepTidy, StepBody, StepTuckShiori:
+		return true
+	}
+	return false
+}
+
+// DefaultPortion は、きまりが止まったときの形。正本を sara にする前の Go の決まりと同じ。
 func DefaultPortion(s Scene) []Step {
 	switch s.Part {
 	case "朝":

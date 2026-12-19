@@ -14,7 +14,7 @@ import (
 //
 // 同じ日の同じ分は、二度目には「もう済んでいる」と添える(やり直しは止めない)。
 //
-// どの手順をどの順で出すかは「きまり」(portion.go、正本は rules/portion.sara)が決める。
+// どの手順をどの順で出すかは「きまり」(正本は rules/portion.sara、動くのは sara2go で作った Go)が決める。
 
 var Parts = []string{"morning", "noon", "night"}
 
@@ -87,9 +87,10 @@ func (w *World) Rhythm(part string) (Portion, error) {
 	}
 	scene := Scene{Part: partName[part], Reviews: len(due), Tasks: len(tasks), Shiori: len(sh), Tidy: len(t.Items)}
 
-	// 決める: どの手順を、どの順で。正本は rules/portion.sara。
+	// 決める: どの手順を、どの順で。正本は rules/portion.sara を sara2go で Go にしたもの。
 	// 文言にする: 手順ごとの言い方と、添える中身は部屋が持つ。
-	for _, st := range DefaultPortion(scene) {
+	steps, note := decidePortion(scene)
+	for _, st := range steps {
 		switch st {
 		case StepReview:
 			p.Reviews = due
@@ -101,6 +102,9 @@ func (w *World) Rhythm(part string) (Portion, error) {
 			p.Tidy = &t
 		}
 		p.Steps = append(p.Steps, stepText(st, scene))
+	}
+	if note != "" {
+		p.Steps = append(p.Steps, note)
 	}
 	if p.Already != "" {
 		p.Steps = append(p.Steps, fmt.Sprintf("今日の%sは、%s にもう済んでいる。足りないところだけでいい", p.Part, p.Already))

@@ -2,55 +2,59 @@ package world
 
 import (
 	"regexp"
-	"strconv"
-	"strings"
 	"testing"
+
+	"loka/world/internal/rules/portion"
 )
 
-// portion.sara の例(expect)と、Go の DefaultPortion が同じ答えになるかを、一つずつ突き合わせる。
-// 正本を変えたのに Go を写し忘れたら、ここで止まる。
-
-var (
-	expectRe = regexp.MustCompile(`\(\* expect: <(.*)> \*\)`)
-	sceneRe  = regexp.MustCompile(`\(\s*分:\s*(\S+)\s*\|\s*復習:\s*(\d+)\s*\|\s*やること:\s*(\d+)\s*\|\s*しおり:\s*(\d+)\s*\|\s*片づけ:\s*(\d+)\s*\)\s*->\s*portion`)
-)
-
-func TestPortionMatchesTheSaraExamples(t *testing.T) {
+// 正本(rules/portion.sara)を変えたのに、sara2go で Go を作り直し忘れたら、ここで止まる。
+func TestPortionRuleIsRebuiltFromTheSource(t *testing.T) {
 	r, ok := RuleByName("portion")
 	if !ok {
 		t.Fatal("rules/portion.sara が無い")
 	}
-	lines := strings.Split(r.Text, "\n")
-	checked := 0
-	for i, l := range lines {
-		m := expectRe.FindStringSubmatch(l)
-		if m == nil {
-			continue
-		}
-		if i+1 >= len(lines) {
-			t.Fatalf("%d 行目の expect のあとに例が無い", i+1)
-		}
-		sm := sceneRe.FindStringSubmatch(lines[i+1])
-		if sm == nil {
-			t.Fatalf("%d 行目の例が読めない: %s", i+2, lines[i+1])
-		}
-		n := func(k int) int { v, _ := strconv.Atoi(sm[k]); return v }
-		s := Scene{Part: sm[1], Reviews: n(2), Tasks: n(3), Shiori: n(4), Tidy: n(5)}
-		var got []string
-		for _, st := range DefaultPortion(s) {
-			got = append(got, string(st))
-		}
-		want := strings.Split(m[1], ",")
-		for j := range want {
-			want[j] = strings.TrimSpace(want[j])
-		}
-		if strings.Join(got, ", ") != strings.Join(want, ", ") {
-			t.Errorf("%d 行目の例 %+v: sara は <%s>、Go は <%s>", i+2, s, strings.Join(want, ", "), strings.Join(got, ", "))
-		}
-		checked++
+	if r.SHA256 != portion.SourceSHA256 {
+		t.Fatalf("正本と、sara2go で作った Go がずれている。world/internal/rules/sara2go.sh portion で作り直す\n正本: %s\nGo:   %s", r.SHA256, portion.SourceSHA256)
 	}
-	if checked < 3 {
-		t.Fatalf("例が少ない(%d)。朝・昼・夜に一つずつは要る", checked)
+}
+
+// 正本の例(expect)を、作った Go で計算して、isara の答えと同じかを見る。
+func TestPortionRuleMatchesItsExamples(t *testing.T) {
+	r, _ := RuleByName("portion")
+	m := regexp.MustCompile(`\(\* expect: (.*) \*\)`).FindStringSubmatch(r.Text)
+	if m == nil {
+		t.Fatal("正本に expect が無い")
+	}
+	got, err := portion.Examples()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != m[1] {
+		t.Fatalf("例の答えがちがう\nsara: %s\nGo:   %s", m[1], got)
+	}
+}
+
+func TestDecidePortionUsesTheRule(t *testing.T) {
+	for _, c := range []struct {
+		s    Scene
+		want []Step
+	}{
+		{Scene{Part: "朝", Reviews: 1, Tasks: 2}, []Step{StepReview, StepPickTask, StepReadShiori}},
+		{Scene{Part: "昼"}, []Step{StepReview}},
+		{Scene{Part: "夜", Tidy: 3}, []Step{StepTidy, StepBody, StepTuckShiori}},
+	} {
+		got, note := decidePortion(c.s)
+		if note != "" || len(got) != len(c.want) {
+			t.Fatalf("%s: %v %q", c.s.Part, got, note)
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Fatalf("%s: %v", c.s.Part, got)
+			}
+		}
+	}
+	if got, note := decidePortion(Scene{Part: "真夜中"}); note == "" || got != nil {
+		t.Fatalf("知らない分は、止まったことを知らせて、いつもの形へ: %v %q", got, note)
 	}
 }
 
