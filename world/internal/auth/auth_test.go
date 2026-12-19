@@ -39,7 +39,8 @@ type rig struct {
 
 func newRig(t *testing.T, up Upstream, mac MacMinter) *rig {
 	t.Helper()
-	r := &rig{now: time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)}
+	// 鍵の期限は実際の時計と比べられる(SDK の中)ので、固定の日付にしない。
+	r := &rig{now: time.Now().UTC()}
 	mux := http.NewServeMux()
 	r.srv = httptest.NewServer(mux)
 	t.Cleanup(r.srv.Close)
