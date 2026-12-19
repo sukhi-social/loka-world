@@ -128,7 +128,7 @@ func main() {
 		}
 		addr := net.JoinHostPort(env("WORLD_HOST", "127.0.0.1"), env("WORLD_PORT", "8791"))
 		srv := newServer()
-		mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)
+		mcpHandler := newMCPHandler(srv)
 		mux := http.NewServeMux()
 		mux.HandleFunc("/healthz", func(rw http.ResponseWriter, _ *http.Request) { rw.Write([]byte("ok\n")) })
 		if public == "" {
@@ -189,4 +189,11 @@ func bearer(token string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(rw, r)
 	})
+}
+
+// newMCPHandler は、セッションを持たない /mcp の受け口。claude.ai は Mcp-Session-Id を
+// 引き継がずに tools/call を送ることがある。部屋はセッションに何も置かないので、毎回ひとりで受ける。
+func newMCPHandler(srv *mcp.Server) http.Handler {
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
+		&mcp.StreamableHTTPOptions{Stateless: true})
 }
