@@ -62,12 +62,13 @@ type in struct {
 	Timeout    int            `json:"timeout_seconds"`
 }
 
-// rig は、道具が触れるもの: 部屋の記録、二段の門、sukhi の声、Mac の扉。
+// rig は、道具が触れるもの: 部屋の記録、二段の門、sukhi の声、Matrix のルーム、Mac の扉。
 type rig struct {
 	*world.World
-	Gate  *gate.Gate
-	Sukhi *sukhi.Client
-	Mac   *macdoor.Door // nil なら、この部屋に Mac の扉は無い(stdio のとき)
+	Gate   *gate.Gate
+	Sukhi  *sukhi.Client
+	Matrix *roomHand     // nil なら、この部屋に Matrix のルームは無い
+	Mac    *macdoor.Door // nil なら、この部屋に Mac の扉は無い(stdio のとき)
 }
 
 type prop = map[string]any
@@ -315,20 +316,27 @@ func tools() []tool {
 			name: "sukhi", title: "sukhi の声", openWorld: true,
 			desc: "外の広場 sukhi。mentions は呼ばれたものを読む(L6)。post・reply は出す(L5)ので、二段の門を通る: " +
 				"id と hash なしで呼ぶと下書き(本文を検査して、id と hash を返す。まだ出ない)。返事を読んでから、同じ text(と status_id・visibility)に id・hash を足して呼ぶと、一回だけ出る。" +
-				"post の公開範囲は既定で unlisted。reply は元の投稿より広げない。下書きは 15 分で切れる。" + sukhi.Manners,
+				"post の公開範囲は既定で unlisted。reply は元の投稿より広げない。下書きは 15 分で切れる。" +
+				"room と say は、sukhi の Matrix の、持ち主とふたりのルーム。room は届いた便りを古い順に受け取る(受け取ったものは消える)。say はルームに話す(2000字まで)。" +
+				"ルームは決めた顔ぶれだけの場所なので、門ではなく鍵の形の確かめだけを通る。知らない人がいるときと、暗号化が入ったときは話さない。" +
+				"便りを待つなら、watch の wait か start で probe room を使う。" + sukhi.Manners,
 			schema: schema([]string{"do"}, prop{
-				"do":         enum("mentions: 呼ばれたもの / post: 置く / reply: 返す", "mentions", "post", "reply"),
-				"text":       str("post・reply: 出す言葉(500字まで)"),
+				"do":         enum("mentions: 呼ばれたもの / post: 置く / reply: 返す / room: ルームの便りを受け取る / say: ルームに話す", "mentions", "post", "reply", "room", "say"),
+				"text":       str("post・reply: 出す言葉(500字まで) / say: 話す言葉(2000字まで)"),
 				"status_id":  str("reply: 返す相手の投稿の id(mentions の status_id)"),
 				"visibility": enum("post・reply: 公開範囲(任意)", sukhi.Visibilities...),
 				"id":         str("二段め: 下書きの返事にある id(pd_…)"),
 				"hash":       str("二段め: 下書きの返事にある hash"),
-				"limit":      num("mentions: 何件まで(既定 10、最大 40)"),
+				"limit":      num("mentions: 何件まで(既定 10、最大 40) / room: 何通まで(既定 20、最大 50)"),
 			}),
 			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				switch a.Do {
 				case "mentions":
 					return w.Sukhi.Mentions(ctx, a.Limit)
+				case "room":
+					return w.Matrix.take(w.World, a.Limit)
+				case "say":
+					return w.Matrix.say(ctx, a.Text)
 				case "post", "reply":
 					if err := w.Sukhi.Ready(); err != nil {
 						return nil, err
@@ -358,7 +366,7 @@ func tools() []tool {
 					}
 					return w.Sukhi.Reply(ctx, a.StatusID, a.Text, a.Visibility)
 				}
-				return nil, badDo("sukhi", a.Do, "mentions", "post", "reply")
+				return nil, badDo("sukhi", a.Do, "mentions", "post", "reply", "room", "say")
 			},
 		},
 		{

@@ -34,6 +34,17 @@ var probes = map[string]probe{
 		func(ctx context.Context, w *rig, args map[string]any) (any, error) {
 			return w.Sukhi.Mentions(ctx, intArg(args, "limit"))
 		}},
+	"room": {"Matrix のルームに届いて、まだ受け取っていない便りの数。{unread}。受け取るのは sukhi の room", 5,
+		func(_ context.Context, w *rig, _ map[string]any) (any, error) {
+			if err := w.Matrix.ready(); err != nil {
+				return nil, err
+			}
+			n, err := w.RoomUnread(w.Matrix.RoomID)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"unread": n}, nil
+		}},
 	"tasks": {"ひらいているやること", 60,
 		func(_ context.Context, w *rig, _ map[string]any) (any, error) { return w.TaskList(false) }},
 	"reviews": {"期限の来た復習のカード", 60,
@@ -92,7 +103,7 @@ func watchTool() tool {
 		desc: "待つことを、部屋に預ける。何度も覗きに来なくていい。" +
 			"wait は、この呼びのあいだだけ(55 秒まで)待つ。それより長く(日単位で)待つなら start で見張りを預ける: 部屋の時計が every 秒ごとに probe を見に行き、until が成り立ったらそのときの結果をしまっておく。" +
 			"届いたら、どの返事の終わりにも「見張り: …が届いた」と出るので、take で受け取る。list・stop もある。" +
-			"until は Starlark の式で、result(いま見た結果)が使える。例: len(result) > 0 / result[\"connected\"] / any([m[\"from\"] == \"kuro43_\" for m in result])。" +
+			"until は Starlark の式で、result(いま見た結果)が使える。例: len(result) > 0 / result[\"connected\"] / result[\"unread\"] > 0 / any([m[\"from\"] == \"kuro43_\" for m in result])。" +
 			"見に行けるのは、読むだけののぞき口: " + probeList() + "。",
 		schema: schema([]string{"do"}, prop{
 			"do":      enum("start: 預ける / list: 様子 / take: 受け取る / stop: 外す / wait: この呼びのあいだ待つ", "start", "list", "take", "stop", "wait"),

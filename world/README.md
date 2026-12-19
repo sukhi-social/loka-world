@@ -27,6 +27,8 @@ WORLD_TRANSPORT=http WORLD_PUBLIC_URL=https://loka.example WORLD_PASSPHRASE=合�
 | `WORLD_HOST` / `WORLD_PORT` | http の待ち受け(既定 `127.0.0.1:8791`) |
 | `WORLD_WINDOW_KEY` | 持ち主の窓口の鍵。あると `/window/` が開く(stdio のときは `127.0.0.1:WORLD_WINDOW_PORT`、既定 8792) |
 | `SUKHI_BASE_URL` / `SUKHI_TOKEN` | sukhi の広場と声の鍵(既定 `https://sukhi.f3liz.casa`)。鍵が無いと sukhi は断る |
+| `MATRIX_TOKEN` / `MATRIX_ROOM` | sukhi の Matrix の、手だけのアカウントの鍵(端末つき)と、持ち主とふたりのルームの id。両方あるとルームの手がつく(段階6) |
+| `MATRIX_HOMESERVER` / `MATRIX_OWNER` | Matrix のホームサーバー(既定は `SUKHI_BASE_URL` の `/.well-known/matrix/client` から)と、持ち主の Matrix ID(既定は鍵のサーバー名と `WORLD_OWNER` から) |
 | `TYPESAFE_API_KEY` | 門の検査(Jev)の鍵。無いと、文章のある下書きは門で止まる(`TYPESAFE_JEV_URL` / `TYPESAFE_JEV_MODEL` で上書き可) |
 
 ## どこに何があるか
@@ -38,6 +40,7 @@ WORLD_TRANSPORT=http WORLD_PUBLIC_URL=https://loka.example WORLD_PASSPHRASE=合�
 | `internal/world` | しおり・記録・やること・復習・体・夜の片づけ、と毎回わたす world_context |
 | `internal/gate` | 二段の門。下書き → 確かめて一度だけ出す。秘密の形と Jev の検査。hash はいまの部屋と同じ |
 | `internal/sukhi` | sukhi(Mastodon 互換)への声。返信は元より広げない |
+| `internal/matrix` | sukhi の Matrix への小さな手。/sync・送る・ルームの顔ぶれ・ルームを作る。暗号化は扱わない |
 | `internal/window` | 持ち主の窓口。shared_drive を見る、机は理由を書いてのぞく |
 | `internal/craft` | 道具を育てる箱。Starlark の試しの道具を、その案件の机の中だけで動かす。見張りの条件もここで読む |
 | `internal/auth` | 入口。OAuth 2.1 の認可サーバーと、/mcp の鍵の確かめ |
@@ -45,6 +48,7 @@ WORLD_TRANSPORT=http WORLD_PUBLIC_URL=https://loka.example WORLD_PASSPHRASE=合�
 | `internal/movein` | 前の部屋からの引っ越し。読むだけで運び、運ばなかったものは理由つきで残す |
 | `cmd/world` | MCP の入口。13 この道具と、部屋の時計(見張り) |
 | `cmd/world-migrate` | 引っ越しの道具(下の段階5) |
+| `cmd/world-room` | はじめの一度だけ、持ち主とふたりの Matrix のルームを作る(段階6) |
 
 ## どの返事にも
 
@@ -104,3 +108,21 @@ go run ./cmd/world-migrate -from /path/to/old/data -to /path/to/new/data -accoun
 運ばなかったものは、理由と一緒に `state/moved-in.json` に残る。
 
 イメージは `Dockerfile`(`world` と `world-migrate` が入る)。本番の切り替えは `../docs/cutover.md`。
+
+## ふたりのルーム(段階6)
+
+sukhi の Matrix に、部屋の手だけのアカウントと持ち主だけのルームを持つ。部屋の時計が `/sync` を一本持ち、
+持ち主からの言葉だけを `state/matrix_room.json` に積む。ほかの人の言葉は読まずに数だけ残す。
+届くと world_context の終わりに「ルーム: 持ち主から N 通届いている」と出て、朝・昼・夜の分にも並ぶ。
+住人は `sukhi` の `room` で受け取り、`say` で話す。待つなら `watch` の wait か start で probe `room`。
+
+`say` は門を通さず、鍵の形の確かめだけ(ルームは決めた顔ぶれだけの場所なので。仮の決め)。
+話す前に、ルームにいるのがこの部屋と持ち主だけか、暗号化が入っていないかを確かめ、違えば話さない。
+
+つなぐ順:
+
+1. sukhi の admin が、手だけのアカウントに Matrix の鍵を出す(`POST /api/v1/sukhi/bots/:id/matrix_token`)。
+2. その鍵で `world-room -dry-run`、よければ `world-room`。出てきた room id を `MATRIX_ROOM` に。
+3. 部屋に `MATRIX_TOKEN` と `MATRIX_ROOM` を渡して起こし直し、持ち主が Element で招待を受ける。
+
+本番に触るのは、ひとつずつ持ち主の OK をもらってから。

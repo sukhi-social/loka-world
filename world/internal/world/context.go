@@ -21,6 +21,7 @@ type Context struct {
 	PeeksMore  int          `json:"peeks_more,omitempty"` // 知らせきれなかった数
 	Promoted   []string     `json:"promoted,omitempty"`   // 持ち主が上げた道具(まだ知らせていないもの)
 	Watches    []WatchReady `json:"watches,omitempty"`    // 受け取りを待っている見張り
+	Room       *RoomNote    `json:"room,omitempty"`       // Matrix のふたりのルームの便り
 }
 
 // Observe は、いまの呼びを記録して、world_context を組む。道具の呼びごとに一度だけ呼ぶ。
@@ -52,6 +53,9 @@ func (w *World) Observe() (Context, error) {
 	}
 	if ready, err := w.readyWatchesLocked(); err == nil {
 		c.Watches = ready
+	}
+	if n, err := w.roomNoteLocked(); err == nil {
+		c.Room = n
 	}
 	return c, nil
 }
@@ -99,6 +103,9 @@ func (c Context) Tail() string {
 		}
 		word := map[string]string{"fired": "届いた", "expired": "期限が来た", "failed": "止まった"}[x.State]
 		fmt.Fprintf(&b, "見張り: 「%s」が%s。watch の take(id %s)で受け取る\n", x.Name, word, x.ID)
+	}
+	if c.Room != nil {
+		b.WriteString(c.Room.line() + "\n")
 	}
 	fmt.Fprintf(&b, "やること: %d件ひらいている / 復習: %d枚の期限が来ている\n", c.OpenTasks, c.ReviewsDue)
 	if c.Shiori != nil {
