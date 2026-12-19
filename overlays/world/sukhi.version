@@ -1,0 +1,4 @@
+# 箱で動かす版。上げるときは、image の実行の summary に出る sha と digest に書き換える PR を出す。
+requires-sync: 1
+version: sha-1ac7b56
+digest.world: sha256:df5f7dd324e828d9135189c403816a8a600e7c400397172994d4b9b9e2b922b6

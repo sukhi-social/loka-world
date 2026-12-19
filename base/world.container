@@ -1,0 +1,26 @@
+# loka の部屋。専用ユーザーの rootless Podman で動く。
+# この main の base/ と overlays/world/ を、箱が sukhi-gitops-sync で引いて実行する。変更は必ず PR で。
+[Unit]
+Description=loka world
+
+[Container]
+ContainerName=world
+Image=ghcr.io/sukhi-social/loka-world:{{version}}@{{digest:world}}
+# 玄関(nginx)が向ける口。箱の中にだけ開く。
+PublishPort=127.0.0.1:8790:8790
+# 部屋と記録。像は uid 1000 で動くので、箱のユーザーをその番号に写す。
+UserNS=keep-id:uid=1000,gid=1000
+Volume=%h/data:/data:Z
+Environment=WORLD_PUBLIC_URL=https://loka.f3liz.casa
+Environment=WORLD_OWNER=kuro43_
+Secret=typesafe_api_key,type=env,target=TYPESAFE_API_KEY
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory=192m --cpus=0.3
+
+[Service]
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
