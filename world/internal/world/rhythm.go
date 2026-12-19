@@ -13,6 +13,8 @@ import (
 //	夜: 夜の片づけ(見渡して提案するだけ)と、体のひとこと
 //
 // 同じ日の同じ分は、二度目には「もう済んでいる」と添える(やり直しは止めない)。
+//
+// どの手順をどの順で出すかは「きまり」(portion.go、正本は rules/portion.sara)が決める。
 
 var Parts = []string{"morning", "noon", "night"}
 
@@ -66,52 +68,39 @@ func (w *World) Rhythm(part string) (Portion, error) {
 		p.LastParts = append(p.LastParts, rhythmBrief{Date: runs[i].Date, Part: partName[runs[i].Part]})
 	}
 
-	reviews := func() error {
-		due, err := w.ReviewDue()
-		if err != nil {
-			return err
-		}
-		p.Reviews = due
-		if len(due) == 0 {
-			p.Steps = append(p.Steps, "復習: 期限の来た札は無い")
-		} else {
-			p.Steps = append(p.Steps, fmt.Sprintf("復習: %d 枚。一枚ずつ、答えを見ずに思い出してから review の recall、それから grade", len(due)))
-		}
-		return nil
+	// 集める: きまりに渡す数と、分に添える中身。
+	due, err := w.ReviewDue()
+	if err != nil {
+		return Portion{}, err
 	}
+	tasks, err := w.TaskList(false)
+	if err != nil {
+		return Portion{}, err
+	}
+	sh, err := w.ShioriList()
+	if err != nil {
+		return Portion{}, err
+	}
+	t, err := w.Tidy()
+	if err != nil {
+		return Portion{}, err
+	}
+	scene := Scene{Part: partName[part], Reviews: len(due), Tasks: len(tasks), Shiori: len(sh), Tidy: len(t.Items)}
 
-	switch part {
-	case "morning":
-		if err := reviews(); err != nil {
-			return Portion{}, err
+	// 決める: どの手順を、どの順で。正本は rules/portion.sara。
+	// 文言にする: 手順ごとの言い方と、添える中身は部屋が持つ。
+	for _, st := range DefaultPortion(scene) {
+		switch st {
+		case StepReview:
+			p.Reviews = due
+		case StepPickTask:
+			p.Tasks = tasks
+		case StepReadShiori:
+			p.Shiori = sh
+		case StepTidy:
+			p.Tidy = &t
 		}
-		tasks, err := w.TaskList(false)
-		if err != nil {
-			return Portion{}, err
-		}
-		p.Tasks = tasks
-		sh, err := w.ShioriList()
-		if err != nil {
-			return Portion{}, err
-		}
-		p.Shiori = sh
-		p.Steps = append(p.Steps,
-			fmt.Sprintf("やること: %d 件ひらいている。今日とりかかるものを一つ選び、task の start", len(tasks)),
-			"しおり: 選んだ案件のしおりを読み、続きから。区切りで shiori の set")
-	case "noon":
-		if err := reviews(); err != nil {
-			return Portion{}, err
-		}
-	case "night":
-		t, err := w.Tidy()
-		if err != nil {
-			return Portion{}, err
-		}
-		p.Tidy = &t
-		p.Steps = append(p.Steps,
-			fmt.Sprintf("片づけ: 提案が %d 件。どれも消さない。やると決めたものだけ、それぞれの道具で", len(t.Items)),
-			"体: いまの体のひとことを body の say で(元気・ふつう・つかれ・ねむい・むり)",
-			"しおり: 今日さわった案件に、しおりを挟んでから帰る")
+		p.Steps = append(p.Steps, stepText(st, scene))
 	}
 	if p.Already != "" {
 		p.Steps = append(p.Steps, fmt.Sprintf("今日の%sは、%s にもう済んでいる。足りないところだけでいい", p.Part, p.Already))

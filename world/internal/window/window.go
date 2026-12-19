@@ -70,12 +70,14 @@ type view struct {
 	Text     string
 	Trunc    bool
 	IsFile   bool
-	Mode     string // home・shared・peek・ask・craft
+	Mode     string // home・shared・peek・ask・craft・rule
 	Pending  []world.Proposal
 	Promoted []world.Promoted
 	Craft    *world.Proposal
 	Up       string // ひとつ上への道(無ければ空)
 	Areas    []string
+	Rules    []world.Rule
+	Rule     *world.Rule
 }
 
 // Handler は、窓口の道。/window/ の下に置く(StripPrefix 済みで受ける)。
@@ -88,6 +90,7 @@ func (wd *Window) Handler() http.Handler {
 	mux.HandleFunc("GET /peek", wd.need(wd.peek))
 	mux.HandleFunc("GET /craft", wd.need(wd.craftView))
 	mux.HandleFunc("POST /craft/promote", wd.need(wd.promote))
+	mux.HandleFunc("GET /rule", wd.need(wd.ruleView))
 	return headers(mux)
 }
 
@@ -135,7 +138,18 @@ func (wd *Window) home(rw http.ResponseWriter, r *http.Request) {
 	v.Peeks, _ = wd.W.Peeks(10)
 	v.Pending, _ = wd.W.CraftPending()
 	v.Promoted, _ = wd.W.CraftPromoted()
+	v.Rules = world.Rules()
 	wd.render(rw, http.StatusOK, v)
+}
+
+// ruleView は、きまりの正本(sara)を紙の形で見せる。部屋のきまりなので、のぞきには残さない。
+func (wd *Window) ruleView(rw http.ResponseWriter, r *http.Request) {
+	rule, ok := world.RuleByName(r.URL.Query().Get("name"))
+	if !ok {
+		wd.render(rw, http.StatusNotFound, view{Title: "窓口", SignedIn: true, Mode: "home", Message: "そのきまりは置いていない"})
+		return
+	}
+	wd.render(rw, http.StatusOK, view{Title: "きまり " + rule.Name, SignedIn: true, Mode: "rule", Rule: &rule, Text: rule.Text, IsFile: true})
 }
 
 // craftView は、上げてほしいと頼まれた道具の本文を見せる。読んだ本文の sha256 を、上げる form に添える。
