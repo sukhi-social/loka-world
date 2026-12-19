@@ -5,7 +5,7 @@
 
 This note records what we learned about how LLMs and humans *see*, how humans *study*
 meaningfully in text, and the resulting plan to keep loka intuitive for both. It is a
-design note, not a spec; the machine-checked part of the story is in `lean/`.
+design note, not a spec; the machine-checked part of the story was in `lean/` (removed on 2026-12-19; it is in the git history up to `0bde685`).
 
 ## 1. Two kinds of sight
 

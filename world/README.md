@@ -1,7 +1,7 @@
 # world ── 設計から組み直した、新しい loka
 
-`docs/world-design.md` の設計を、Go で建てたもの。いまの部屋(`node/`・`ruby/`)は残したまま、
-となりに建てている。データの置き場所も分けてある(既定は `$HOME/.shiro/world-next`)。
+`docs/world-design.md` の設計を、Go で建てたもの。前の部屋(node/・ruby/)は片付けて、git の履歴にだけ残っている。
+データの置き場所は、前の部屋とは分けてある(既定は `$HOME/.shiro/world-next`)。
 
 ## 動かす
 

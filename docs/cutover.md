@@ -101,7 +101,10 @@ Haloy の設定を `world:v0` と `/home/rocky/world/data` に戻して、`haloy
 前のデータには触っていないので、引っ越しの前の状態に戻る(引っ越しのあと新しい部屋に書いたものは、
 `data-next` に残る)。
 
+戻すのに前の部屋のソースは要らない。`world:v0` のイメージは registry にあるものを使う
+(焼き直すときは、git の履歴の `0bde685` の main から `deploy/release.sh` で)。
+
 ### そのあと(別の段階で)
 
-しばらく新しい部屋で暮らしてから、node/・ruby/・前の Dockerfile・`deploy/release.sh` を片付ける PR を、
-別に出す。バックアップと `data` をいつ手放すかも、そのとき持ち主と決める。
+本番を新しい部屋に切り替えてから、node/・ruby/・前の Dockerfile・`deploy/release.sh` を片付ける PR
+(ブランチ cleanup/retire-old-room)を入れる。バックアップと `data` をいつ手放すかも、そのとき持ち主と決める。
