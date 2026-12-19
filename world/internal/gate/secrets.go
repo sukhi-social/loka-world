@@ -23,7 +23,7 @@ var secretShapes = []struct {
 }
 
 // OwnSecretEnv は、この部屋が持っている鍵の名前。値そのものが入っていたら止める。
-var OwnSecretEnv = []string{"WORLD_TOKEN", "WORLD_WINDOW_KEY", "SUKHI_TOKEN", "TYPESAFE_API_KEY", "GITHUB_TOKEN"}
+var OwnSecretEnv = []string{"WORLD_TOKEN", "WORLD_WINDOW_KEY", "SUKHI_TOKEN", "MATRIX_TOKEN", "TYPESAFE_API_KEY", "GITHUB_TOKEN"}
 
 // SecretFindings は、strings に入っている鍵の形の名前を返す。lookup は環境変数を引く。
 func SecretFindings(strs []string, lookup func(string) string) []string {

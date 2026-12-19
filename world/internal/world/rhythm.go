@@ -106,6 +106,13 @@ func (w *World) Rhythm(part string) (Portion, error) {
 	if note != "" {
 		p.Steps = append(p.Steps, note)
 	}
+	// ルームの便りは、きまりの外。届いていれば、どの分にも並べる(読むのは住人)。
+	w.mu.Lock()
+	rn, _ := w.roomNoteLocked()
+	w.mu.Unlock()
+	if rn != nil && rn.Unread > 0 {
+		p.Steps = append(p.Steps, fmt.Sprintf("ルームに持ち主から %d 通届いている。sukhi の room で受け取り、返すなら say で", rn.Unread))
+	}
 	if p.Already != "" {
 		p.Steps = append(p.Steps, fmt.Sprintf("今日の%sは、%s にもう済んでいる。足りないところだけでいい", p.Part, p.Already))
 	}

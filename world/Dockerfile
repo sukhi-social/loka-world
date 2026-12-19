@@ -14,11 +14,13 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -tags timetzdata -ldflags="-s -w" -o /out/world ./cmd/world \
     && CGO_ENABLED=0 go build -trimpath -tags timetzdata -ldflags="-s -w" -o /out/world-migrate ./cmd/world-migrate \
+    && CGO_ENABLED=0 go build -trimpath -tags timetzdata -ldflags="-s -w" -o /out/world-room ./cmd/world-room \
     && mkdir -p /out/data
 
 FROM gcr.io/distroless/static-debian12
 COPY --from=build /out/world /usr/local/bin/world
 COPY --from=build /out/world-migrate /usr/local/bin/world-migrate
+COPY --from=build /out/world-room /usr/local/bin/world-room
 COPY --from=build --chown=1000:1000 /out/data /data
 
 ENV WORLD_TRANSPORT=http \

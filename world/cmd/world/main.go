@@ -32,6 +32,7 @@ import (
 	"loka/world/internal/clock"
 	"loka/world/internal/gate"
 	"loka/world/internal/macdoor"
+	"loka/world/internal/matrix"
 	"loka/world/internal/sukhi"
 	"loka/world/internal/window"
 	"loka/world/internal/world"
@@ -78,6 +79,18 @@ func main() {
 	}
 	sukhiBase := env("SUKHI_BASE_URL", "https://sukhi.f3liz.casa")
 	r := &rig{World: w, Gate: g, Sukhi: &sukhi.Client{Base: sukhiBase, Token: os.Getenv("SUKHI_TOKEN")}}
+	if tok, room := os.Getenv("MATRIX_TOKEN"), strings.TrimSpace(os.Getenv("MATRIX_ROOM")); tok != "" && room != "" {
+		hs := os.Getenv("MATRIX_HOMESERVER")
+		if hs == "" {
+			dctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			hs = matrix.Discover(dctx, nil, sukhiBase)
+			cancel()
+		}
+		r.Matrix = &roomHand{M: &matrix.Client{Base: hs, Token: tok}, RoomID: room,
+			Owner: strings.TrimSpace(os.Getenv("MATRIX_OWNER")), owner: env("WORLD_OWNER", "kuro43_"), lookup: os.Getenv}
+		go roomClock(context.Background(), w, r.Matrix)
+		log.Printf("loka-world: Matrix のルーム %s(%s)", room, hs)
+	}
 	go watchClock(context.Background(), r, 30*time.Second)
 	var win http.Handler
 	if key := os.Getenv("WORLD_WINDOW_KEY"); key != "" {
