@@ -43,7 +43,7 @@ func TestWindowShowsTheRuleOnPaper(t *testing.T) {
 		t.Fatal("窓口の表に、きまりが並んでいない")
 	}
 	code, body := get("/window/rule?name=portion", cookie)
-	if code != 200 || !strings.Contains(body, "portion : [様子 =&gt; 手順*];") {
+	if code != 200 || !strings.Contains(body, "portion : 様子 =&gt; 手順*;") {
 		t.Fatalf("正本が読めない: %d", code)
 	}
 	if code, _ := get("/window/rule?name=nope", cookie); code != http.StatusNotFound {
