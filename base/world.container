@@ -13,6 +13,8 @@ UserNS=keep-id:uid=1000,gid=1000
 Volume=%h/data:/data:Z
 Environment=WORLD_PUBLIC_URL=https://loka.f3liz.casa
 Environment=WORLD_OWNER=kuro43_
+# 持ち主のアカウントは sukhi.social に引っ越した(既定は sukhi.f3liz.casa)。
+Environment=SUKHI_BASE_URL=https://sukhi.social
 Secret=typesafe_api_key,type=env,target=TYPESAFE_API_KEY
 DropCapability=ALL
 NoNewPrivileges=true
