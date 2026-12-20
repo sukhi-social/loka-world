@@ -18,11 +18,13 @@ import (
 	"encoding/hex"
 	"html/template"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	"loka/world/internal/rules/today"
 	"loka/world/internal/world"
 )
 
@@ -81,7 +83,8 @@ type view struct {
 	Areas    []string
 	Rules    []world.Rule
 	Rule     *world.Rule
-	Sukhi    string // sukhi でのログインを始める道(無ければ空)
+	Today    template.HTML // 今日の部品(sara)
+	Sukhi    string        // sukhi でのログインを始める道(無ければ空)
 }
 
 // Handler は、窓口の道。/window/ の下に置く(StripPrefix 済みで受ける)。
@@ -131,7 +134,7 @@ func (wd *Window) home(rw http.ResponseWriter, r *http.Request) {
 		wd.render(rw, http.StatusOK, view{Title: "窓口", Mode: "home"})
 		return
 	}
-	v := view{Title: "窓口", SignedIn: true, Mode: "home", Areas: Peekable}
+	v := view{Title: "窓口", SignedIn: true, Mode: "home", Areas: Peekable, Today: wd.today()}
 	if n := r.URL.Query().Get("promoted"); n != "" {
 		v.Message = "道具 " + n + " を上げた。住人には次の返事で伝わる"
 	}
@@ -212,6 +215,32 @@ func (wd *Window) promote(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(rw, r, home+"?promoted="+url.QueryEscape(p.Name), http.StatusSeeOther)
+}
+
+// today は、sara の部品「今日」。動かなければ、この段だけを出さない。
+func (wd *Window) today() template.HTML {
+	node, err := today.Build(today.Data{
+		Shiori: func() (string, string, string, bool) {
+			s, err := wd.W.ShioriGet("", "")
+			if err != nil || s == nil {
+				return "", "", "", false
+			}
+			return s.Project, s.Where, s.Next, true
+		},
+		Tasks: func(limit int) ([]string, error) {
+			ts, err := wd.W.TaskList(false)
+			out := []string{}
+			for _, t := range ts[:min(limit, len(ts))] {
+				out = append(out, t.Content)
+			}
+			return out, err
+		},
+	}, 5)
+	if err != nil {
+		log.Printf("窓口: 今日の部品: %v", err)
+		return ""
+	}
+	return node.HTML()
 }
 
 func (wd *Window) login(rw http.ResponseWriter, r *http.Request) {
