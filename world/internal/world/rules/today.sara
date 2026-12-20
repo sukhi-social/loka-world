@@ -20,14 +20,14 @@ type Page := Need (Query | (Answer => Page)) +| Done View;
   < project -> 字を -> 書式を (() -> 書式.見出し)
   , done -> 字を
   , next -> 薄い字 >
-  -> 縦に (() -> 間.詰)
+  -> 縦に (() -> 間.狭)
   -> カードに;
 
 やること一覧 : Str* => View;
 やること一覧 := _ -> xs |-> (xs -> map (fn [ _ -> 字を ])) -> 一覧に;
 
 並べる : View => View => View;
-並べる 前 := _ -> 後 |-> <前, 後> -> 縦に (() -> 間.並);
+並べる 前 := _ -> 後 |-> <前, 後> -> 縦に (() -> 間.中);
 
 tasksStep : View => Answer => Page;
 tasksStep 前 := _ -> {
