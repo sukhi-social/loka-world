@@ -21,6 +21,9 @@ const (
 	Padding
 	Link
 	Tag
+	Prose // Markdown の文章
+	Fold  // 題だけ見せて、押すと開く
+	Rule  // 区切りの線
 )
 
 // Style は、字の書式。
@@ -31,6 +34,7 @@ const (
 	Body
 	Muted
 	Strong
+	Title // 頁の題
 )
 
 // Gap は、間の大きさ。
@@ -84,6 +88,8 @@ func (n Node) write(b *strings.Builder, resolve Resolver) {
 	case Text:
 		t := html.EscapeString(n.Text)
 		switch n.Style {
+		case Title:
+			b.WriteString(`<h2 class="title">` + t + "</h2>")
 		case Heading:
 			b.WriteString("<h3>" + t + "</h3>")
 		case Muted:
@@ -125,6 +131,16 @@ func (n Node) write(b *strings.Builder, resolve Resolver) {
 			c.write(b, resolve)
 		}
 		b.WriteString("</div>")
+	case Prose:
+		b.WriteString(`<div class="prose">` + markdownHTML(n.Text) + "</div>")
+	case Fold:
+		b.WriteString("<details><summary>" + html.EscapeString(n.Text) + "</summary>")
+		for _, c := range n.Children {
+			c.write(b, resolve)
+		}
+		b.WriteString("</details>")
+	case Rule:
+		b.WriteString("<hr>")
 	case List:
 		b.WriteString("<ul>")
 		for _, c := range n.Children {

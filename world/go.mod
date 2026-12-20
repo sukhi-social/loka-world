@@ -4,6 +4,7 @@ go 1.25.0
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/yuin/goldmark v1.8.8
 	go.starlark.net v0.0.0-20261204002516-d911e04ae551
 )
 

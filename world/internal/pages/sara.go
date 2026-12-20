@@ -304,7 +304,7 @@ func (w *wire) node(depth int) (n ui.Node, err error) {
 	switch tag {
 	case "T":
 		n.Kind = ui.Text
-		if d, err = w.digit('4'); err == nil {
+		if d, err = w.digit('5'); err == nil {
 			n.Style = ui.Style(d)
 			n.Text, err = w.str()
 		}
@@ -344,6 +344,16 @@ func (w *wire) node(depth int) (n ui.Node, err error) {
 				err = kids(1)
 			}
 		}
+	case "M":
+		n.Kind = ui.Prose
+		n.Text, err = w.str()
+	case "F":
+		n.Kind = ui.Fold
+		if n.Text, err = w.str(); err == nil {
+			err = kids(1)
+		}
+	case "S":
+		n.Kind = ui.Rule
 	default:
 		err = errWire
 	}

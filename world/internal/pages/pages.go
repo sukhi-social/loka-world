@@ -113,7 +113,7 @@ func builtins() starlark.StringDict {
 			return f(a, kw)
 		})
 	}
-	for name, style := range map[string]ui.Style{"見出し": ui.Heading, "本文": ui.Body, "補足": ui.Muted, "大事": ui.Strong} {
+	for name, style := range map[string]ui.Style{"大見出し": ui.Title, "見出し": ui.Heading, "本文": ui.Body, "補足": ui.Muted, "大事": ui.Strong} {
 		add(name, func(a starlark.Tuple, kw []starlark.Tuple) (part, error) {
 			var s string
 			if err := starlark.UnpackArgs(name, a, kw, "text", &s); err != nil {
@@ -122,6 +122,27 @@ func builtins() starlark.StringDict {
 			return build(ui.Node{Kind: ui.Text, Style: style, Text: s}, nil)
 		})
 	}
+	add("文章", func(a starlark.Tuple, kw []starlark.Tuple) (part, error) {
+		var s string
+		if err := starlark.UnpackArgs("文章", a, kw, "markdown", &s); err != nil {
+			return part{}, err
+		}
+		return build(ui.Node{Kind: ui.Prose, Text: s}, nil)
+	})
+	add("たたみ", func(a starlark.Tuple, kw []starlark.Tuple) (part, error) {
+		var title string
+		var x part
+		if err := starlark.UnpackArgs("たたみ", a, kw, "題", &title, "x", &x); err != nil {
+			return part{}, err
+		}
+		return build(ui.Node{Kind: ui.Fold, Text: title}, []part{x})
+	})
+	add("区切り", func(a starlark.Tuple, kw []starlark.Tuple) (part, error) {
+		if err := starlark.UnpackArgs("区切り", a, kw); err != nil {
+			return part{}, err
+		}
+		return build(ui.Node{Kind: ui.Rule}, nil)
+	})
 	list := func(name string, kind ui.Kind, withGap bool) {
 		add(name, func(a starlark.Tuple, kw []starlark.Tuple) (part, error) {
 			var items *starlark.List
@@ -311,6 +332,9 @@ func Strings(n ui.Node) []string {
 		if s != "" {
 			out = append(out, s)
 		}
+	}
+	if n.Kind == ui.Prose {
+		out = append(out, ui.PlainText(n.Text))
 	}
 	for _, c := range n.Children {
 		out = append(out, Strings(c)...)

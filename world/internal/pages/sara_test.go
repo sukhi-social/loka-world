@@ -97,3 +97,35 @@ func TestSaraDeclaration(t *testing.T) {
 		}
 	}
 }
+
+func TestSaraNewParts(t *testing.T) {
+	needHost(t)
+	p, err := Build(context.Background(), fakeRoom{}, "loka/a", ".sara", saraHead+`page := <
+  "題" -> 字を -> 書式を (() -> 書式.大見出し),
+  区切り線,
+  "de*sk*/ と **太字**" -> 文章を -> たたみに "開く"
+> -> 縦に (() -> 間.中);
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(p.Node.HTML(nil))
+	for _, want := range []string{`<h2 class="title">題</h2>`, "<hr>", "<details><summary>開く</summary>", "<strong>太字</strong>"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q が無い: %s", want, out)
+		}
+	}
+	if len(Denied([]string{"desk/ と"}, Page{Node: p.Node})) == 0 {
+		t.Error("描いた字が「載せない」にかからない")
+	}
+}
+
+func TestStarlarkNewParts(t *testing.T) {
+	p, err := Build(context.Background(), fakeRoom{}, "loka/a", ".star", "載せる = []\ndef page(data):\n    return 縦([大見出し(\"題\"), 区切り(), たたみ(\"開く\", 文章(\"**太字**\"))])\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := string(p.Node.HTML(nil)); !strings.Contains(out, "<hr>") || !strings.Contains(out, "<strong>太字</strong>") {
+		t.Error(out)
+	}
+}
