@@ -28,9 +28,16 @@ jobs:
         with:
           go-version-file: world/go.mod
           cache-dependency-path: world/go.sum
-      - run: go test ./...
-        working-directory: world
       - uses: docker/setup-buildx-action@v3.10.0
+      # sara の頁の試験に使う本体を、像と同じ手順で作る
+      - uses: docker/build-push-action@v5
+        with:
+          context: world
+          platforms: linux/arm64
+          target: pagehost-bin
+          outputs: type=local,dest=${{ runner.temp }}/pagehost
+      - run: WORLD_PAGEHOST="$RUNNER_TEMP/pagehost/pagehost" go test ./...
+        working-directory: world
       - uses: docker/build-push-action@v5
         with:
           context: world

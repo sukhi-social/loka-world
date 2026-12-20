@@ -1,0 +1,27 @@
+(* 部品 View を、部屋(internal/pages/sara.go)が読み直せる文字にする。頁の後ろに足して動かす。
+   字の前には長さ(バイト)を置くので、何が書いてあっても形は崩れない。 *)
+
+長さ付き : Str => Str;
+長さ付き := _ -> s |-> <s -> lenBytes -> showInt, ":", s> -> concat;
+
+間の番号 : 間 => Str;
+間の番号 := _ -> { 狭 |-> "1" ; 中 |-> "2" ; 広 |-> "3" };
+
+書式の番号 : 書式 => Str;
+書式の番号 := _ -> { 見出し |-> "1" ; 本文 |-> "2" ; 補足 |-> "3" ; 大事 |-> "4" };
+
+render : View => Str;
+rec render := _ -> {
+  字(f | s) |-> <"T", f -> 書式の番号, s -> 長さ付き> -> concat ;
+  縦(g | xs) |-> <"V", g -> 間の番号, xs -> length -> showInt, ":", xs -> map (fn [ _ -> render ]) -> concat> -> concat ;
+  横(g | xs) |-> <"H", g -> 間の番号, xs -> length -> showInt, ":", xs -> map (fn [ _ -> render ]) -> concat> -> concat ;
+  カード(v) |-> <"C", v -> render> -> concat ;
+  一覧(xs) |-> <"L", xs -> length -> showInt, ":", xs -> map (fn [ _ -> render ]) -> concat> -> concat ;
+  余白(g | v) |-> <"P", g -> 間の番号, v -> render> -> concat ;
+  リンク(to | v) |-> to -> {
+    外部(u) |-> <"X", u -> 長さ付き, v -> render> -> concat ;
+    内部(k | n) |-> <"I", k -> 長さ付き, n -> 長さ付き, v -> render> -> concat } ;
+  紐づけ(k | n | v) |-> <"G", k -> 長さ付き, n -> 長さ付き, v -> render> -> concat
+};
+
+main := page -> render;

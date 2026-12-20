@@ -7,6 +7,26 @@
 # 部屋と記録は /data に住む。前の部屋の /data とは、別の場所を渡すこと。
 # 引っ越しの道具 world-migrate も同じイメージに入っている(docs/cutover.md)。
 
+# sara の頁を動かす本体。sara の前段と評価器を、ここで C にして焼く(生成した C は置かない)。
+# 版はコミットで固定する。上げるときは、この二行を変える。
+FROM alpine:3.22 AS pagehost
+ARG COTTA=21668970b87c2759d00700e67477f7b994fde7a5
+ARG SARALIB=e7a52ca7d7aee29849741360c1f6d117b8378e8b
+RUN apk add --no-cache ocaml dune gcc musl-dev git
+RUN for r in cotta:$COTTA saralib-std:$SARALIB; do \
+      git init -q /dep/${r%:*} \
+      && git -C /dep/${r%:*} fetch -q --depth 1 https://github.com/sara-panna/${r%:*} ${r#*:} \
+      && git -C /dep/${r%:*} checkout -q FETCH_HEAD || exit 1; \
+    done \
+    && cd /dep/cotta && dune build sara2c/sara2c.exe
+COPY pagehost /src/pagehost
+RUN SARALIB=/dep/saralib-std SARA2C=/dep/cotta/_build/default/sara2c/sara2c.exe sh /src/pagehost/gen.sh \
+    && cc -std=c2x -O2 -static -s -o /out-pagehost /src/pagehost/pagehost.c
+
+# 試験で使うために、本体だけを取り出す口
+FROM scratch AS pagehost-bin
+COPY --from=pagehost /out-pagehost /pagehost
+
 FROM golang:1.25-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -18,6 +38,7 @@ RUN CGO_ENABLED=0 go build -trimpath -tags timetzdata -ldflags="-s -w" -o /out/w
     && mkdir -p /out/data
 
 FROM gcr.io/distroless/static-debian12
+COPY --from=pagehost /out-pagehost /usr/local/bin/pagehost
 COPY --from=build /out/world /usr/local/bin/world
 COPY --from=build /out/world-migrate /usr/local/bin/world-migrate
 COPY --from=build /out/world-room /usr/local/bin/world-room

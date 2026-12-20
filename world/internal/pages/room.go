@@ -2,8 +2,8 @@ package pages
 
 import (
 	"errors"
+	"slices"
 	"sort"
-	"strings"
 
 	"loka/world/internal/world"
 )
@@ -38,13 +38,30 @@ func (f FromWorld) PageFile(p string) (string, error) {
 	return text, err
 }
 
-// Source は、頁の正本を読む。
-func (f FromWorld) Source(key string) (string, error) {
-	p, err := SourcePath(key)
-	if err != nil {
-		return "", err
+// Source は、頁の正本を読む。.star と .sara が両方あるときは、決めずに断る。
+func (f FromWorld) Source(key string) (ext, src string, err error) {
+	var missing error
+	found := 0
+	for _, e := range []string{Ext, SaraExt} {
+		p, perr := SourcePath(key, e)
+		if perr != nil {
+			return "", "", perr
+		}
+		text, rerr := f.PageFile(p)
+		if rerr != nil {
+			missing = rerr
+			continue
+		}
+		ext, src = e, text
+		found++
 	}
-	return f.PageFile(p)
+	switch found {
+	case 0:
+		return "", "", missing
+	case 1:
+		return ext, src, nil
+	}
+	return "", "", errors.New("同じ名前の .star と .sara がある。片方にする: " + key)
 }
 
 // List は、机にある頁の名前。
@@ -52,12 +69,12 @@ func (f FromWorld) List() ([]string, error) {
 	es, err := f.W.Room.Tree("desk", 3)
 	var out []string
 	for _, e := range es {
-		if !e.Dir && strings.HasSuffix(e.Path, Ext) {
-			if k, err := ParsePath(e.Path); err == nil {
+		if !e.Dir {
+			if k, _, err := ParsePath(e.Path); err == nil {
 				out = append(out, k)
 			}
 		}
 	}
 	sort.Strings(out)
-	return out, err
+	return slices.Compact(out), err
 }
