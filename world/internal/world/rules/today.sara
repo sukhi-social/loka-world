@@ -12,14 +12,14 @@ type Query := いまのしおり +| ひらいたやること Int;
 type Answer := しおり (Str | Str | Str) +| やること Str* +| 無い;
 type Page := Need (Query | (Answer => Page)) +| Done View;
 
-薄い字 : Str => View;
-薄い字 := _ -> 字を -> 書式を (() -> 書式.控えめ);
+補足の字 : Str => View;
+補足の字 := _ -> 字を -> 書式を (() -> 書式.補足);
 
 しおりカード : (Str | Str | Str) => View;
 しおりカード := _ -> (project | done | next) |->
   < project -> 字を -> 書式を (() -> 書式.見出し)
-  , done -> 字を
-  , next -> 薄い字 >
+  , <"次に: ", next> -> concat -> 字を
+  , <"ここまで: ", done> -> concat -> 補足の字 >
   -> 縦に (() -> 間.狭)
   -> カードに;
 
@@ -32,7 +32,7 @@ type Page := Need (Query | (Answer => Page)) +| Done View;
 tasksStep : View => Answer => Page;
 tasksStep 前 := _ -> {
   やること(xs) |-> (xs -> やること一覧) -> 並べる 前 -> Page.Done ;
-  else |-> ("やることを読めなかった" -> 薄い字) -> 並べる 前 -> Page.Done };
+  else |-> ("やることを読めなかった" -> 補足の字) -> 並べる 前 -> Page.Done };
 
 askTasks : Int => View => Page;
 askTasks limit := _ -> 前 |-> ((limit -> Query.ひらいたやること) | tasksStep 前) -> Page.Need;
@@ -40,8 +40,8 @@ askTasks limit := _ -> 前 |-> ((limit -> Query.ひらいたやること) | task
 shioriStep : Int => Answer => Page;
 shioriStep limit := _ -> {
   しおり(s) |-> (s -> しおりカード) -> askTasks limit ;
-  無い |-> ("しおりはまだ無い" -> 薄い字) -> askTasks limit ;
-  else |-> ("しおりを読めなかった" -> 薄い字) -> askTasks limit };
+  無い |-> ("しおりはまだ無い" -> 補足の字) -> askTasks limit ;
+  else |-> ("しおりを読めなかった" -> 補足の字) -> askTasks limit };
 
 today : Int => Page;
 today := _ -> limit |-> ((() -> Query.いまのしおり) | shioriStep limit) -> Page.Need;

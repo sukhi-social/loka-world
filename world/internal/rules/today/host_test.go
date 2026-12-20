@@ -30,7 +30,7 @@ func TestBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(node.HTML())
-	want := `<div class="col gap-m"><div class="card"><div class="col gap-s"><h3>kakeibo</h3><p>&lt;script&gt;x&lt;/script&gt;</p><p class="muted">次</p></div></div><ul><li><p>領収書を集める</p></li></ul></div>`
+	want := `<div class="col gap-m"><div class="card"><div class="col gap-s"><h3>kakeibo</h3><p>次に: 次</p><p class="muted">ここまで: &lt;script&gt;x&lt;/script&gt;</p></div></div><ul><li><p>領収書を集める</p></li></ul></div>`
 	if got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
