@@ -59,12 +59,12 @@ func (wd *Window) pageList(rw http.ResponseWriter, r *http.Request) {
 func (wd *Window) pageView(rw http.ResponseWriter, r *http.Request) {
 	room := pages.FromWorld{W: wd.W}
 	key := r.URL.Query().Get("name")
-	src, err := room.Source(key)
+	ext, src, err := room.Source(key)
 	if err != nil {
 		wd.pageFail(rw, http.StatusNotFound, err.Error())
 		return
 	}
-	p, err := pages.Build(r.Context(), room, key, src)
+	p, err := pages.Build(r.Context(), room, key, ext, src)
 	if err != nil {
 		wd.pageFail(rw, http.StatusOK, err.Error())
 		return

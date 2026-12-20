@@ -1,0 +1,43 @@
+(* 頁の前段。標準入力の sara を、読み・型を調べ・評価して、できた文字をそのまま出す。
+   gen.sh が std の文字列を足して、sara2c で pagehost.c にする。先頭が E の出力はエラーの文。 *)
+
+use core.parse;
+use core.tidy;
+use core.typing;
+use core.lower;
+use eval.core_eval;
+
+outerCtors : Str*;
+outerCtors := <"Up", "Down">;
+
+front : Str => Str => u'Group* +| d'(Str | Int);
+front std := _ -> body |->
+  <preludeSrc, std, ""> -> join "\n" -> prefix |->
+  <prefix, body> -> concat -> tryLex -> {
+    Up(ts) |-> ts -> tryParse outerCtors -> {
+      Up(ds0) |-> ds0 -> tryTidy -> {
+        Up(ds) |-> ds -> tryTypeCheck -> {
+          Up(nts) |-> ds -> lowerProgram nts -> inU ;
+          Down(TypeErr(m | i)) |-> (m | i - (prefix -> lenBytes)) -> inD
+        } ;
+        Down(SyntaxErr(m | i)) |-> (m | i - (prefix -> lenBytes)) -> inD
+      } ;
+      Down(ParseErr(m | i)) |-> (m | i - (prefix -> lenBytes)) -> inD
+    } ;
+    Down(LexErr(m | i)) |-> (m | i - (prefix -> lenBytes)) -> inD
+  };
+
+evaluate : Group* => u'Value +| d'Fault;
+evaluate := _ -> g |-> g -> tryRun 1000000;
+
+stdText : Str;
+@@STD@@
+
+userText : Str;
+userText := "@@USER@@";
+
+main := userText -> front stdText -> {
+  Up(g) |-> g -> evaluate -> {
+    Up(v) |-> v -> { VStr(s) |-> s ; else |-> "Eページが文字を返さなかった" } ;
+    Down(f) |-> "E評価が失敗した" } ;
+  Down(e) |-> e -> (m | at) |-> <"E", at -> showInt, ":", m> -> concat };

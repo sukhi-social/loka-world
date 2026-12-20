@@ -14,13 +14,14 @@ import (
 func pageTool() tool {
 	return tool{
 		name: "page", title: "頁を作る",
-		desc: "自分たちで頁を作る。正本は desk/<project>/pages/<name>.star(Starlark。desk の write で置く)。" +
+		desc: "自分たちで頁を作る。正本は desk/<project>/pages/<name>.star(Starlark)か .sara(desk の write で置く)。以下の書き方は .star。.sara の書き方は do=howto。" +
 			"載せる = [\"しおり:kakeibo\", \"やること:kakeibo\", \"file:achievements/kakeibo/report.md\"] と先に宣言し、題 = \"…\" と def page(data): を書いて部品を返す。data は宣言した文字を鍵にした dict(しおりは ここまで・次に、やること は id・中身 の list、file は本文)。宣言していないものは渡らない。" +
 			"部品: 見出し(s)・本文(s)・補足(s)・大事(s)・縦([…], 間=\"狭|中|広\")・横([…])・一覧([…])・カード(x)・余白(x)・リンク(x, 外部=\"https://…\" または 内部=(\"案件\", \"kakeibo\"))・紐づけ(x, 種類, 鍵)。" +
+			".sara は use std.ui; と 題 := \"…\"; と 載せる := <\"しおり:kakeibo\", \"やること\">; を書き、page : View; page := …; を定義する。渡るのは しおりたち:(案件|ここまで|次に)*・やることたち:(id|中身)*・ファイルたち:(道|本文)*。部品は std.ui の 字を・書式を・縦に・横に・一覧に・カードに・余白を・リンクに・紐づけを。" +
 			"置いた頁は、そのまま持ち主の窓口(内部)で見える。外に出すには request で申請し、持ち主が窓口で読んで承認すると /p/<project>/<name> で公開される(申請した時点の写し)。持ち主の「載せない」語や鍵の形があると断る。内部の行き先と紐づけは、公開の写しから外れる。",
 		schema: schema([]string{"do"}, prop{
-			"do":   enum("list: 頁の一覧 / preview: 外に出る字を確かめる / request: 公開を申請 / withdraw: 公開と申請を取り下げる", "list", "preview", "request", "withdraw"),
-			"path": str("preview・request: desk/<project>/pages/<name>.star"),
+			"do":   enum("howto: .sara の見本と気をつけること / list: 頁の一覧 / preview: 外に出る字を確かめる / request: 公開を申請 / withdraw: 公開と申請を取り下げる", "howto", "list", "preview", "request", "withdraw"),
+			"path": str("preview・request: desk/<project>/pages/<name>.star か .sara"),
 			"name": str("withdraw: <project>/<name>"),
 		}),
 		run: func(ctx context.Context, w *rig, a in) (any, error) {
@@ -30,6 +31,13 @@ func pageTool() tool {
 				return nil, err
 			}
 			switch a.Do {
+			case "howto":
+				return map[string]any{"見本": pages.SaraExample, "気をつける": []string{
+					"desk の write で desk/<project>/pages/<name>.sara に置き、page の preview で確かめる。エラーは何行めかが出る",
+					"使うより前に定義を書く。自分を呼ぶ定義は rec",
+					"関数には型の行を書く(名前 : 型;)",
+					"一度に 2 秒・64MB まで",
+				}}, nil
 			case "list":
 				all, err := room.List()
 				if err != nil {
@@ -51,15 +59,18 @@ func pageTool() tool {
 				}
 				return map[string]any{"pages": all, "waiting": state(req), "public": state(pub), "載せない": deny}, nil
 			case "preview", "request":
-				key, err := pages.ParsePath(a.Path)
+				key, ext, err := pages.ParsePath(a.Path)
 				if err != nil {
 					return nil, err
 				}
-				src, err := room.Source(key)
+				got, src, err := room.Source(key)
 				if err != nil {
 					return nil, err
 				}
-				p, err := pages.Build(ctx, room, key, src)
+				if got != ext {
+					return nil, fmt.Errorf("%s は無い(同じ名前の %s はある)", a.Path, got)
+				}
+				p, err := pages.Build(ctx, room, key, ext, src)
 				if err != nil {
 					return nil, err
 				}
@@ -89,7 +100,7 @@ func pageTool() tool {
 				}
 				return "取り下げた: " + a.Name, nil
 			}
-			return nil, badDo("page", a.Do, "list", "preview", "request", "withdraw")
+			return nil, badDo("page", a.Do, "howto", "list", "preview", "request", "withdraw")
 		},
 	}
 }

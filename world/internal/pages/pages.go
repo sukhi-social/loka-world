@@ -1,6 +1,6 @@
 // Package pages は、住人が自分で作る頁。
 //
-// 正本は desk/<project>/pages/<name>.star(Starlark)。頁は、載せるものを先に宣言する:
+// 正本は desk/<project>/pages/<name>.star(Starlark)か .sara(sara.go)。頁は、載せるものを先に宣言する:
 //
 //	載せる = ["しおり:kakeibo", "やること:kakeibo", "file:achievements/kakeibo/report.md"]
 //	題 = "家計簿"
@@ -15,6 +15,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 const (
 	Dir        = "pages"
 	Ext        = ".star"
+	SaraExt    = ".sara"
 	maxSource  = 64 * 1024
 	maxSources = 30
 	maxSize    = 64 * 1024 // 部品の数と字の長さの合計
@@ -51,8 +53,8 @@ type Page struct {
 	Node    ui.Node
 }
 
-// SourcePath は、頁の正本の道。
-func SourcePath(key string) (string, error) {
+// SourcePath は、頁の正本の道。ext は Ext か SaraExt。
+func SourcePath(key, ext string) (string, error) {
 	project, name, ok := strings.Cut(key, "/")
 	if !ok {
 		return "", fmt.Errorf("頁の名前は <project>/<name>(%q ではない)", key)
@@ -63,18 +65,19 @@ func SourcePath(key string) (string, error) {
 	if err := craft.ValidName(name); err != nil {
 		return "", err
 	}
-	return "desk/" + project + "/" + Dir + "/" + name + Ext, nil
+	return "desk/" + project + "/" + Dir + "/" + name + ext, nil
 }
 
-// ParsePath は、正本の道を頁の名前にする。
-func ParsePath(p string) (string, error) {
+// ParsePath は、正本の道を頁の名前と種類にする。
+func ParsePath(p string) (key, ext string, err error) {
 	parts := strings.Split(strings.Trim(p, "/"), "/")
-	if len(parts) != 4 || parts[0] != "desk" || parts[2] != Dir || !strings.HasSuffix(parts[3], Ext) {
-		return "", fmt.Errorf("頁は desk/<project>/pages/<name>.star に置く(%q ではない)", p)
+	ext = path.Ext(p)
+	if len(parts) != 4 || parts[0] != "desk" || parts[2] != Dir || ext != Ext && ext != SaraExt {
+		return "", "", fmt.Errorf("頁は desk/<project>/pages/<name>.star か .sara に置く(%q ではない)", p)
 	}
-	key := parts[1] + "/" + strings.TrimSuffix(parts[3], Ext)
-	_, err := SourcePath(key)
-	return key, err
+	key = parts[1] + "/" + strings.TrimSuffix(parts[3], ext)
+	_, err = SourcePath(key, ext)
+	return key, ext, err
 }
 
 // part は、Starlark の中の部品ひとつ。size は、重ねて膨らむのを止めるための大きさ。
@@ -194,9 +197,12 @@ func builtins() starlark.StringDict {
 }
 
 // Build は、正本を動かして頁を組む。
-func Build(ctx context.Context, room Room, key, src string) (Page, error) {
+func Build(ctx context.Context, room Room, key, ext, src string) (Page, error) {
 	if len(src) > maxSource {
 		return Page{}, errors.New("頁の正本は 64KiB まで")
+	}
+	if ext == SaraExt {
+		return buildSara(ctx, room, key, src)
 	}
 	thread := &starlark.Thread{Name: key, Load: func(*starlark.Thread, string) (starlark.StringDict, error) {
 		return nil, errors.New("load は使えない")
