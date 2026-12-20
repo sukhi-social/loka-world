@@ -84,6 +84,11 @@ type view struct {
 	Areas    []string
 	Rules    []world.Rule
 	Rule     *world.Rule
+	Pages    []string
+	Requests []world.Snapshot
+	Public   []world.Snapshot
+	Deny     []string
+	Page     *pageItem
 	Today    template.HTML // 今日の部品(sara)
 	Sukhi    string        // sukhi でのログインを始める道(無ければ空)
 }
@@ -99,6 +104,7 @@ func (wd *Window) Handler() http.Handler {
 	mux.HandleFunc("GET /craft", wd.need(wd.craftView))
 	mux.HandleFunc("POST /craft/promote", wd.need(wd.promote))
 	mux.HandleFunc("GET /rule", wd.need(wd.ruleView))
+	wd.pageMux(mux)
 	return headers(mux)
 }
 
@@ -250,14 +256,14 @@ func resolveRef(r ui.Ref) (string, bool) {
 	switch r.Kind {
 	case "案件":
 		if p, err := world.ProjectName(r.Key); err == nil {
-			return "peek?path=" + url.QueryEscape("desk/"+p), true
+			return home + "peek?path=" + url.QueryEscape("desk/"+p), true
 		}
 	case "共有":
-		return "shared?path=" + url.QueryEscape(r.Key), true
+		return home + "shared?path=" + url.QueryEscape(r.Key), true
 	case "道具":
-		return "craft?name=" + url.QueryEscape(r.Key), true
+		return home + "craft?name=" + url.QueryEscape(r.Key), true
 	case "きまり":
-		return "rule?name=" + url.QueryEscape(r.Key), true
+		return home + "rule?name=" + url.QueryEscape(r.Key), true
 	}
 	return "", false
 }
@@ -313,7 +319,7 @@ func (wd *Window) shared(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := view{Title: p, SignedIn: true, Mode: "shared", Path: p}
-	wd.fill(rw, &v, p, func(child string) string { return "shared?path=" + url.QueryEscape(child) })
+	wd.fill(rw, &v, p, func(child string) string { return home + "shared?path=" + url.QueryEscape(child) })
 }
 
 func (wd *Window) peek(rw http.ResponseWriter, r *http.Request) {
@@ -344,7 +350,7 @@ func (wd *Window) peek(rw http.ResponseWriter, r *http.Request) {
 	}
 	v := view{Title: p, SignedIn: true, Mode: "peek", Path: p, Reason: reason}
 	wd.fill(rw, &v, p, func(child string) string {
-		return "peek?path=" + url.QueryEscape(child) + "&reason=" + url.QueryEscape(reason)
+		return home + "peek?path=" + url.QueryEscape(child) + "&reason=" + url.QueryEscape(reason)
 	})
 }
 

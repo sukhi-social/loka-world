@@ -33,6 +33,7 @@ import (
 	"loka/world/internal/gate"
 	"loka/world/internal/macdoor"
 	"loka/world/internal/matrix"
+	"loka/world/internal/pages"
 	"loka/world/internal/sukhi"
 	"loka/world/internal/window"
 	"loka/world/internal/world"
@@ -166,6 +167,7 @@ func main() {
 			mux.Handle("/window/", win)
 		}
 		mux.Handle("GET /{$}", guide(public, win != nil))
+		mux.Handle("GET /p/{project}/{name}", pages.PublicHandler(w))
 		log.Printf("loka-world: http://%s/mcp (data: %s)", addr, dataDir)
 		hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
