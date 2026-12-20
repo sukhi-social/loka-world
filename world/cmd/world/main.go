@@ -93,8 +93,10 @@ func main() {
 	}
 	go watchClock(context.Background(), r, 30*time.Second)
 	var win http.Handler
+	var wnd *window.Window
 	if key := os.Getenv("WORLD_WINDOW_KEY"); key != "" {
-		win = http.StripPrefix("/window", (&window.Window{W: w, Key: key}).Handler())
+		wnd = &window.Window{W: w, Key: key}
+		win = http.StripPrefix("/window", wnd.Handler())
 	}
 	newServer := func() *mcp.Server {
 		s := mcp.NewServer(&mcp.Implementation{Name: "loka-world", Title: "loka ── シロの部屋", Version: "0.1.0"},
@@ -149,6 +151,10 @@ func main() {
 			if cfg.Passphrase == "" && cfg.Upstream == nil {
 				log.Fatal("入口を開くなら、WORLD_PASSPHRASE か sukhi でのログインのどちらかが要る")
 			}
+			if wnd != nil && cfg.Upstream != nil {
+				cfg.Window = wnd
+				wnd.SukhiStart = auth.WindowStartPath
+			}
 			a, err := auth.Open(filepath.Join(dataDir, "state", "oauth"), cfg)
 			if err != nil {
 				log.Fatal(err)
@@ -158,6 +164,7 @@ func main() {
 		if win != nil {
 			mux.Handle("/window/", win)
 		}
+		mux.Handle("GET /{$}", guide(public, win != nil))
 		log.Printf("loka-world: http://%s/mcp (data: %s)", addr, dataDir)
 		hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

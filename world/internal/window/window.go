@@ -7,7 +7,7 @@
 // 見せないもの: .trash、部屋の記録(state)。
 //
 // 中身は、いつも文字として見せる(HTML として開かない)。差し込む値は html/template がエスケープする。
-// 入口は持ち主の合鍵(WORLD_WINDOW_KEY)ひとつ。cookie は合鍵から作る印で、合鍵そのものは置かない。
+// 入口は持ち主の合鍵(WORLD_WINDOW_KEY)か、持ち主の sukhi アカウント。cookie は合鍵から作る印で、合鍵そのものは置かない。
 package window
 
 import (
@@ -17,6 +17,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"html/template"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -39,6 +40,8 @@ var Peekable = []string{"desk", "library", "achievements"}
 type Window struct {
 	W   *world.World
 	Key string // 持ち主の合鍵。空なら窓口は開かない
+	// SukhiStart は、sukhi でのログインを始める道。空なら、合鍵だけ。
+	SukhiStart string
 }
 
 func (wd *Window) mark() string {
@@ -78,6 +81,7 @@ type view struct {
 	Areas    []string
 	Rules    []world.Rule
 	Rule     *world.Rule
+	Sukhi    string // sukhi でのログインを始める道(無ければ空)
 }
 
 // Handler は、窓口の道。/window/ の下に置く(StripPrefix 済みで受ける)。
@@ -118,6 +122,7 @@ func (wd *Window) need(next http.HandlerFunc) http.HandlerFunc {
 func (wd *Window) render(rw http.ResponseWriter, code int, v view) {
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 	rw.WriteHeader(code)
+	v.Sukhi = wd.SukhiStart
 	_ = page.Execute(rw, v)
 }
 
@@ -206,7 +211,7 @@ func (wd *Window) promote(rw http.ResponseWriter, r *http.Request) {
 		wd.render(rw, http.StatusConflict, view{Title: "窓口", SignedIn: true, Mode: "home", Message: err.Error()})
 		return
 	}
-	http.Redirect(rw, r, "../?promoted="+url.QueryEscape(p.Name), http.StatusSeeOther)
+	http.Redirect(rw, r, home+"?promoted="+url.QueryEscape(p.Name), http.StatusSeeOther)
 }
 
 func (wd *Window) login(rw http.ResponseWriter, r *http.Request) {
@@ -219,16 +224,36 @@ func (wd *Window) login(rw http.ResponseWriter, r *http.Request) {
 		wd.render(rw, http.StatusUnauthorized, view{Title: "窓口", Mode: "home", Message: "合鍵が違う"})
 		return
 	}
+	wd.setCookie(rw, r)
+	http.Redirect(rw, r, home, http.StatusSeeOther)
+}
+
+// home は、窓口の表。StripPrefix の内側では相対の道が "/" に解かれるので、絶対の道で送る。
+const home = "/window/"
+
+func (wd *Window) setCookie(rw http.ResponseWriter, r *http.Request) {
 	http.SetCookie(rw, &http.Cookie{
-		Name: cookieName, Value: wd.mark(), Path: "/window/", MaxAge: 30 * 24 * 3600,
-		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+		Name: cookieName, Value: wd.mark(), Path: home, MaxAge: 30 * 24 * 3600, HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
 	})
-	http.Redirect(rw, r, "./", http.StatusSeeOther)
+}
+
+// SignIn は、持ち主だと確かめ終えたブラウザに印を渡す。確かめるのは呼ぶ側(入口)。
+// sukhi から戻ってきた道のまま 302 で送ると、Strict の cookie がつかないので、
+// いちど自分の頁を開いてから移る。
+func (wd *Window) SignIn(rw http.ResponseWriter, r *http.Request) {
+	wd.setCookie(rw, r)
+	h := rw.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Referrer-Policy", "no-referrer")
+	_, _ = io.WriteString(rw, `<!doctype html><html lang="ja"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/window/"><title>loka の窓口</title><p><a href="/window/">窓口へ</a></p></html>`)
 }
 
 func (wd *Window) logout(rw http.ResponseWriter, r *http.Request) {
-	http.SetCookie(rw, &http.Cookie{Name: cookieName, Value: "", Path: "/window/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
-	http.Redirect(rw, r, "./", http.StatusSeeOther)
+	http.SetCookie(rw, &http.Cookie{Name: cookieName, Value: "", Path: home, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	http.Redirect(rw, r, home, http.StatusSeeOther)
 }
 
 func area(p string) string { return strings.SplitN(strings.TrimPrefix(p, "/"), "/", 2)[0] }

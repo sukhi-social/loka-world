@@ -25,7 +25,7 @@ WORLD_TRANSPORT=http WORLD_PUBLIC_URL=https://loka.example WORLD_PASSPHRASE=合�
 | `WORLD_SUKHI_LOGIN` / `WORLD_MAC` | `off` で、sukhi でのログイン / Mac の扉を閉じる(既定はどちらも開く) |
 | `SUKHI_CLIENT_ID` / `SUKHI_CLIENT_SECRET` | sukhi のログイン用の登録。無ければ、はじめて使うときに部屋が自分で登録する |
 | `WORLD_HOST` / `WORLD_PORT` | http の待ち受け(既定 `127.0.0.1:8791`) |
-| `WORLD_WINDOW_KEY` | 持ち主の窓口の鍵。あると `/window/` が開く(stdio のときは `127.0.0.1:WORLD_WINDOW_PORT`、既定 8792) |
+| `WORLD_WINDOW_KEY` | 持ち主の窓口の鍵。あると `/window/` が開く。入口を開いていれば持ち主の sukhi アカウントでも入れる(stdio のときは `127.0.0.1:WORLD_WINDOW_PORT`、既定 8792) |
 | `SUKHI_BASE_URL` / `SUKHI_TOKEN` | sukhi の広場と声の鍵(既定 `https://sukhi.f3liz.casa`)。鍵が無いと sukhi は断る |
 | `MATRIX_TOKEN` / `MATRIX_ROOM` | sukhi の Matrix の、手だけのアカウントの鍵(端末つき)と、持ち主とふたりのルームの id。両方あるとルームの手がつく(段階6) |
 | `MATRIX_HOMESERVER` / `MATRIX_OWNER` | Matrix のホームサーバー(既定は `SUKHI_BASE_URL` の `/.well-known/matrix/client` から)と、持ち主の Matrix ID(既定は鍵のサーバー名と `WORLD_OWNER` から) |
