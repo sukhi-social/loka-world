@@ -64,7 +64,7 @@ func (w *World) peekView(p peek) PeekView {
 }
 
 // unseenPeeksLocked は、まだ知らせていないのぞきを返し、知らせたことにする。w.mu を持って呼ぶ。
-func (w *World) unseenPeeksLocked() (shown []PeekView, more int, err error) {
+func (w *World) unseenPeeksLocked(own *int) (shown []PeekView, more int, err error) {
 	all, err := readJSONL[peek](w, "peeks.jsonl")
 	if err != nil {
 		return nil, 0, err
@@ -73,10 +73,15 @@ func (w *World) unseenPeeksLocked() (shown []PeekView, more int, err error) {
 	if err := w.readJSON("peeks_seen.json", &s); err != nil {
 		return nil, 0, err
 	}
-	if s.Seen > len(all) {
-		s.Seen = 0
+	from := s.Seen
+	if own != nil {
+		from = *own
+		*own = len(all)
 	}
-	fresh := all[s.Seen:]
+	if from > len(all) {
+		from = 0
+	}
+	fresh := all[from:]
 	if len(fresh) == 0 {
 		return nil, 0, nil
 	}
