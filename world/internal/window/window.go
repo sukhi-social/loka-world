@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"loka/world/internal/rules/today"
+	"loka/world/internal/ui"
 	"loka/world/internal/world"
 )
 
@@ -227,11 +228,11 @@ func (wd *Window) today() template.HTML {
 			}
 			return s.Project, s.Where, s.Next, true
 		},
-		Tasks: func(limit int) ([]string, error) {
+		Tasks: func(limit int) ([]today.Task, error) {
 			ts, err := wd.W.TaskList(false)
-			out := []string{}
+			out := []today.Task{}
 			for _, t := range ts[:min(limit, len(ts))] {
-				out = append(out, t.Content)
+				out = append(out, today.Task{ID: t.ID, Content: t.Content})
 			}
 			return out, err
 		},
@@ -240,7 +241,25 @@ func (wd *Window) today() template.HTML {
 		log.Printf("窓口: 今日の部品: %v", err)
 		return ""
 	}
-	return node.HTML()
+	return node.HTML(resolveRef)
+}
+
+// resolveRef は、部品の内部の参照を、窓口の道にする。
+// 机は理由を聞く画面へ送るだけで、リンクを押しただけでは開かない。
+func resolveRef(r ui.Ref) (string, bool) {
+	switch r.Kind {
+	case "案件":
+		if p, err := world.ProjectName(r.Key); err == nil {
+			return "peek?path=" + url.QueryEscape("desk/"+p), true
+		}
+	case "共有":
+		return "shared?path=" + url.QueryEscape(r.Key), true
+	case "道具":
+		return "craft?name=" + url.QueryEscape(r.Key), true
+	case "きまり":
+		return "rule?name=" + url.QueryEscape(r.Key), true
+	}
+	return "", false
 }
 
 func (wd *Window) login(rw http.ResponseWriter, r *http.Request) {

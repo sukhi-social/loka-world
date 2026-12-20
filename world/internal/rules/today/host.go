@@ -10,10 +10,13 @@ import (
 	"loka/world/internal/ui"
 )
 
+// Task は、やること一つ。
+type Task struct{ ID, Content string }
+
 // Data は、部品が頼めるもの。どれも読むだけ。
 type Data struct {
 	Shiori func() (project, done, next string, ok bool)
-	Tasks  func(limit int) ([]string, error)
+	Tasks  func(limit int) ([]Task, error)
 }
 
 const (
@@ -58,7 +61,7 @@ func (d Data) answer(q Inject) (any, error) {
 		}
 		xs := make([]any, len(ts))
 		for i, t := range ts {
-			xs[i] = t
+			xs[i] = Tuple{t.ID, t.Content}
 		}
 		return inj(やること, mkList(xs...)), nil
 	}
@@ -86,6 +89,19 @@ func view(v any) ui.Node {
 		gap, x := open2(s.P)
 		n.Gap = ui.Gap(asInject(gap).Tag)
 		n.Children = []ui.Node{view(x)}
+	case ui.Link:
+		to, x := open2(s.P)
+		// 先: 1 = 外部 URL、2 = 内部 (種類 | 鍵)
+		if t := asInject(to); t.Tag == 1 {
+			n.URL, _ = t.P.(string)
+		} else {
+			n.Ref = ref(open2(t.P))
+		}
+		n.Children = []ui.Node{view(x)}
+	case ui.Tag:
+		kind, key, x := open3(s.P)
+		n.Ref = ref(kind, key)
+		n.Children = []ui.Node{view(x)}
 	}
 	return n
 }
@@ -111,4 +127,10 @@ func guard(err *error) {
 		}
 		panic(r)
 	}
+}
+
+func ref(kind, key any) ui.Ref {
+	k, _ := kind.(string)
+	v, _ := key.(string)
+	return ui.Ref{Kind: k, Key: v}
 }

@@ -9,7 +9,7 @@
 use std.ui;
 
 type Query := いまのしおり +| ひらいたやること Int;
-type Answer := しおり (Str | Str | Str) +| やること Str* +| 無い;
+type Answer := しおり (Str | Str | Str) +| やること (Str | Str)* +| 無い;   (* やること は (id | 中身) *)
 type Page := Need (Query | (Answer => Page)) +| Done View;
 
 補足の字 : Str => View;
@@ -21,10 +21,14 @@ type Page := Need (Query | (Answer => Page)) +| Done View;
   , <"次に: ", next> -> concat -> 字を
   , <"ここまで: ", done> -> concat -> 補足の字 >
   -> 縦に (() -> 間.狭)
-  -> カードに;
+  -> カードに
+  -> リンクに (("案件" | project) -> 先.内部);
 
-やること一覧 : Str* => View;
-やること一覧 := _ -> xs |-> (xs -> map (fn [ _ -> 字を ])) -> 一覧に;
+やること行 : (Str | Str) => View;
+やること行 := _ -> (id | content) |-> content -> 字を -> 紐づけを ("やること" | id);
+
+やること一覧 : (Str | Str)* => View;
+やること一覧 := _ -> xs |-> (xs -> map (fn [ _ -> やること行 ])) -> 一覧に;
 
 並べる : View => View => View;
 並べる 前 := _ -> 後 |-> <前, 後> -> 縦に (() -> 間.中);
@@ -50,7 +54,7 @@ today := _ -> limit |-> ((() -> Query.いまのしおり) | shioriStep limit) ->
 fake : Query => Answer;
 fake := _ -> {
   いまのしおり |-> ("kakeibo" | "11月の表を作った" | "12月の分を入れる") -> Answer.しおり ;
-  ひらいたやること(n) |-> <"領収書を集める"> -> Answer.やること };
+  ひらいたやること(n) |-> <("t1" | "領収書を集める")> -> Answer.やること };
 
 rec run : Page => View;
 rec run := _ -> {

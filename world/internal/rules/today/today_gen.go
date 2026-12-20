@@ -4,7 +4,7 @@
 package today
 
 // SourceSHA256 は、この Go を作ったときの正本の sha256。
-const SourceSHA256 = "024c2d0d9e572b46d7e464166aa9f34a9d0c5082f10bdd3361df9748d98418b5"
+const SourceSHA256 = "797a7da6f8edd1da31aac93514a8c098c1f77952364f63f618d484b725d484db"
 
 // ---- ここから sara2go が書いたもの(gen.sara)----
 const hasMain = true
@@ -15,17 +15,20 @@ const (
 	見出し      = 6*256 + 1
 	本文       = 6*256 + 2
 	補足       = 6*256 + 3
-	字        = 7*256 + 1
-	縦        = 7*256 + 2
-	カード      = 7*256 + 4
-	一覧       = 7*256 + 5
-	いまのしおり   = 8*256 + 1
-	ひらいたやること = 8*256 + 2
-	しおり      = 9*256 + 1
-	やること     = 9*256 + 2
-	無い       = 9*256 + 3
-	Need     = 10*256 + 1
-	Done     = 10*256 + 2
+	内部       = 7*256 + 2
+	字        = 8*256 + 1
+	縦        = 8*256 + 2
+	カード      = 8*256 + 4
+	一覧       = 8*256 + 5
+	リンク      = 8*256 + 7
+	紐づけ      = 8*256 + 8
+	いまのしおり   = 9*256 + 1
+	ひらいたやること = 9*256 + 2
+	しおり      = 10*256 + 1
+	やること     = 10*256 + 2
+	無い       = 10*256 + 3
+	Need     = 11*256 + 1
+	Done     = 11*256 + 2
 )
 
 var mainValue any
@@ -35,17 +38,20 @@ var ctorNames = map[int]string{
 	1537: "見出し",
 	1538: "本文",
 	1539: "補足",
-	1793: "字",
-	1794: "縦",
-	1796: "カード",
-	1797: "一覧",
-	2049: "いまのしおり",
-	2050: "ひらいたやること",
-	2305: "しおり",
-	2306: "やること",
-	2307: "無い",
-	2561: "Need",
-	2562: "Done",
+	1794: "内部",
+	2049: "字",
+	2050: "縦",
+	2052: "カード",
+	2053: "一覧",
+	2055: "リンク",
+	2056: "紐づけ",
+	2305: "いまのしおり",
+	2306: "ひらいたやること",
+	2561: "しおり",
+	2562: "やること",
+	2563: "無い",
+	2817: "Need",
+	2818: "Done",
 }
 
 // map : (A => B) => [ A* => B* ]
@@ -91,6 +97,19 @@ func カードに(v any) any {
 	return inj(カード, v)
 }
 
+// リンクに : 先 => View => View
+func リンクに(to, v any) any {
+	v2 := Tuple{to, v}
+	return inj(リンク, v2)
+}
+
+// 紐づけを : (Str | Str) => View => View
+func 紐づけを(ref, v any) any {
+	kind, key := open2(ref)
+	v2 := Tuple{kind, key, v}
+	return inj(紐づけ, v2)
+}
+
 // 補足の字 : Str => View
 func 補足の字(v any) any {
 	v2 := 字を(v)
@@ -116,13 +135,26 @@ func しおりカード(v any) any {
 		t2_1_3 = 補足の字(concatList(v3))
 	}
 	v2 := mkList(t2_1_1, t2_1_2, t2_1_3)
-	return カードに(縦に(inj(狭, Tuple{}), v2))
+	v3 := カードに(縦に(inj(狭, Tuple{}), v2))
+	var t2_2_2_1 any
+	{
+		v4 := Tuple{"案件", project}
+		t2_2_2_1 = inj(内部, v4)
+	}
+	return リンクに(t2_2_2_1, v3)
 }
 
-// やること一覧 : Str* => View
+// やること行 : (Str | Str) => View
+func やること行(v any) any {
+	id, content := open2(v)
+	v2 := 字を(content)
+	return 紐づけを(Tuple{"やること", id}, v2)
+}
+
+// やること一覧 : (Str | Str)* => View
 func やること一覧(xs any) any {
 	return 一覧に(map__(Fun(func(v any) any {
-		return 字を(v)
+		return tail1(やること行, v)
 	}), xs))
 }
 
@@ -182,7 +214,7 @@ func fake(v any) any {
 		v2 := Tuple{"kakeibo", "11月の表を作った", "12月の分を入れる"}
 		return inj(しおり, v2)
 	default:
-		v2 := mkList("領収書を集める")
+		v2 := mkList(Tuple{"t1", "領収書を集める"})
 		return inj(やること, v2)
 	}
 }
