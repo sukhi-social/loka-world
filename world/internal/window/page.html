@@ -49,6 +49,7 @@
   </div>
 
 {{else if eq .Mode "home"}}
+  <p><a href="/window/pages">頁(内部と公開)→</a></p>
   {{if .Today}}<h2>今日</h2>{{.Today}}{{end}}
 
   <h2>共有(shared_drive)</h2>
@@ -80,6 +81,45 @@
   {{else}}<p class="muted">まだ無い。</p>{{end}}
 
   <form method="post" action="logout"><button>出る</button></form>
+
+{{else if eq .Mode "pages"}}
+  <h2>内部の頁</h2>
+  {{if .Pages}}<ul>{{range .Pages}}<li><a href="/window/pages/view?name={{.}}">{{.}}</a></li>{{end}}</ul>
+  {{else}}<p class="muted">まだ無い。</p>{{end}}
+
+  <h2>公開の承認待ち</h2>
+  {{if .Requests}}<ul>{{range .Requests}}<li><a href="/window/pages/review?name={{.Key}}">{{.Title}}</a> <span class="muted">({{.Key}}・{{.By}}・{{.At}})</span></li>{{end}}</ul>
+  {{else}}<p class="muted">いまは無い。</p>{{end}}
+
+  <h2>公開中</h2>
+  {{if .Public}}<ul>{{range .Public}}<li><a href="/p/{{.Key}}">{{.Title}}</a> <span class="muted">({{.Key}}・{{.At}} の写し)</span>
+    <form method="post" action="/window/pages/withdraw"><input type="hidden" name="name" value="{{.Key}}"><button>取り下げる</button></form></li>{{end}}</ul>
+  {{else}}<p class="muted">まだ無い。</p>{{end}}
+
+  <h2>公開の頁に載せない語と場所</h2>
+  <p class="muted">ここの文字が、題・本文・URL・載せるものの宣言に含まれる頁は、公開できない(例: desk/、人の名前)。</p>
+  {{range .Deny}}<form method="post" action="/window/pages/deny"><code>{{.}}</code> <input type="hidden" name="term" value="{{.}}"><input type="hidden" name="op" value="remove"><button>外す</button></form>{{end}}
+  <div class="card"><form method="post" action="/window/pages/deny"><label>足す<input type="text" name="term" maxlength="100" required></label><button>足す</button></form></div>
+  <p><a href="/window/">← 窓口へ</a></p>
+
+{{else if eq .Mode "page"}}
+  {{with .Page}}<p class="muted">内部の頁 {{.Key}}・載せているもの: {{range .Sources}}{{.}} {{end}}</p>
+  <h2>{{.Title}}</h2>{{.Body}}{{end}}
+  <p><a href="/window/pages">← 頁の一覧へ</a></p>
+
+{{else if eq .Mode "review"}}
+  {{with .Page}}
+  <p class="note">承認すると、下の写しがログインなしで誰でも読めるようになる。</p>
+  <p class="muted">/p/{{.Key}}・申請: {{.By}} {{.At}}<br>もとにした情報: {{range .Sources}}{{.}} {{end}}</p>
+  <div class="card"><h2>{{.Title}}</h2>{{.Body}}</div>
+  <form method="post" action="/window/pages/approve">
+    <input type="hidden" name="name" value="{{.Key}}"><input type="hidden" name="sha" value="{{.SHA256}}">
+    <label><input type="checkbox" name="confirm" value="yes" required> 中身を読んだ。公開してよい</label>
+    <p><button>公開する</button></p>
+  </form>
+  <form method="post" action="/window/pages/withdraw"><input type="hidden" name="name" value="{{.Key}}"><button>断る</button></form>
+  {{end}}
+  <p><a href="/window/pages">← 頁の一覧へ</a></p>
 
 {{else if eq .Mode "ask"}}
   <div class="card">

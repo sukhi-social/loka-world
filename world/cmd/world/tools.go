@@ -466,6 +466,7 @@ func tools() []tool {
 		},
 		watchTool(),
 		macTool(),
+		pageTool(),
 	}
 }
 
