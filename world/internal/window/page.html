@@ -5,21 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} ── loka の窓口</title>
 <style>
-  :root { color-scheme: light; }
+  :root { color-scheme: light dark; --bg: #fbf6ee; --card: #fff; --ink: #4a3f37; --sub: #776a5b;
+          --accent: #9a5b3f; --line: #eee3d5; --edge: #e0d4c4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1f1b18; --card: #2a2521; --ink: #e8ded2; --sub: #b5a797; --accent: #e0a080; --line: #3a332d; --edge: #4a4139; }
+  }
   body { font: 16px/1.7 system-ui, sans-serif; max-width: 42rem; margin: 3rem auto;
-         padding: 0 1rem 4rem; color: #4a3f37; background: #fbf6ee; }
+         padding: 0 1rem 4rem; color: var(--ink); background: var(--bg); }
   h1 { font-weight: normal; font-size: 1.2rem; }
-  h2 { font-weight: normal; font-size: 1rem; color: #8a7c6d; margin-top: 2rem; }
-  a { color: #9a5b3f; }
+  h2 { font-weight: normal; font-size: 1rem; color: var(--sub); margin-top: 2rem; }
+  a { color: var(--accent); }
   ul { padding-left: 1.2rem; }
-  pre { background: #fff; border: 1px solid #eee3d5; border-radius: 8px; padding: .8rem;
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .8rem;
         overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
-  input[type=password], input[type=text] { font: inherit; padding: .4rem .5rem; border: 1px solid #e0d4c4;
-        border-radius: 6px; background: #fff; width: 100%; box-sizing: border-box; margin: .2rem 0 .6rem; }
-  button { font: inherit; padding: .4rem .9rem; border: 1px solid #e0d4c4; border-radius: 6px; background: #fff; color: #4a3f37; }
-  .muted { color: #a99a89; font-size: .88rem; }
-  .card { background: #fff; border: 1px solid #eee3d5; border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; }
-  .note { color: #9a5b3f; }
+  input[type=password], input[type=text] { font: inherit; padding: .4rem .5rem; border: 1px solid var(--edge);
+        border-radius: 6px; background: var(--card); width: 100%; box-sizing: border-box; margin: .2rem 0 .6rem; }
+  button { font: inherit; padding: .4rem .9rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--ink); }
+  .muted { color: var(--sub); font-size: .88rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; }
+  .note { color: var(--accent); }
+  input[type=password], input[type=text] { color: var(--ink); }
+  h3 { font-weight: 600; font-size: 1rem; margin: 0; }
+  .col { display: flex; flex-direction: column; } .row { display: flex; flex-wrap: wrap; }
+  .col p, .row p { margin: 0; }
+  .gap-s { gap: .25rem; } .gap-m { gap: .75rem; } .gap-l { gap: 1.5rem; }
+  .pad-s { padding: .25rem; } .pad-m { padding: .75rem; } .pad-l { padding: 1.5rem; }
 </style>
 </head>
 <body>
@@ -36,6 +46,8 @@
   </div>
 
 {{else if eq .Mode "home"}}
+  {{if .Today}}<h2>今日</h2>{{.Today}}{{end}}
+
   <h2>共有(shared_drive)</h2>
   {{if .Shared}}<ul>{{range .Shared}}<li><a href="{{.Href}}">{{.Name}}</a>{{if .Dir}}/{{else}} <span class="muted">{{.Size}} B</span>{{end}}</li>{{end}}</ul>
   {{else}}<p class="muted">まだ何も出されていない。</p>{{end}}
