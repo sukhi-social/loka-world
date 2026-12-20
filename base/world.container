@@ -16,6 +16,8 @@ Environment=WORLD_OWNER=kuro43_
 # 持ち主のアカウントは sukhi.social に引っ越した(既定は sukhi.f3liz.casa)。
 Environment=SUKHI_BASE_URL=https://sukhi.social
 Secret=typesafe_api_key,type=env,target=TYPESAFE_API_KEY
+# 持ち主の窓口(/window/)の鍵。あると窓口が開く。
+Secret=world_window_key,type=env,target=WORLD_WINDOW_KEY
 DropCapability=ALL
 NoNewPrivileges=true
 PodmanArgs=--memory=192m --cpus=0.3
