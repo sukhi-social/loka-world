@@ -28,6 +28,8 @@
   h3 { font-weight: 600; font-size: 1rem; margin: 0; }
   .col { display: flex; flex-direction: column; } .row { display: flex; flex-wrap: wrap; }
   .col p, .row p { margin: 0; }
+  /* 頁の字は、書いた改行のまま出す(公開の頁と同じ) */
+  .sheet p, .sheet h3 { white-space: pre-wrap; word-break: break-word; }
   .gap-s { gap: .25rem; } .gap-m { gap: .75rem; } .gap-l { gap: 1.5rem; }
   .pad-s { padding: .25rem; } .pad-m { padding: .75rem; } .pad-l { padding: 1.5rem; }
   a.link { display: block; color: inherit; text-decoration: none; }
@@ -104,14 +106,14 @@
 
 {{else if eq .Mode "page"}}
   {{with .Page}}<p class="muted">内部の頁 {{.Key}}・載せているもの: {{range .Sources}}{{.}} {{end}}</p>
-  <h2>{{.Title}}</h2>{{.Body}}{{end}}
+  <h2>{{.Title}}</h2><div class="sheet">{{.Body}}</div>{{end}}
   <p><a href="/window/pages">← 頁の一覧へ</a></p>
 
 {{else if eq .Mode "review"}}
   {{with .Page}}
   <p class="note">承認すると、下の写しがログインなしで誰でも読めるようになる。</p>
   <p class="muted">/p/{{.Key}}・申請: {{.By}} {{.At}}<br>もとにした情報: {{range .Sources}}{{.}} {{end}}</p>
-  <div class="card"><h2>{{.Title}}</h2>{{.Body}}</div>
+  <div class="card"><h2>{{.Title}}</h2><div class="sheet">{{.Body}}</div></div>
   <form method="post" action="/window/pages/approve">
     <input type="hidden" name="name" value="{{.Key}}"><input type="hidden" name="sha" value="{{.SHA256}}">
     <label><input type="checkbox" name="confirm" value="yes" required> 中身を読んだ。公開してよい</label>
