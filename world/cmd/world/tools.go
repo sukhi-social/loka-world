@@ -23,6 +23,7 @@ import (
 
 // in は、どの道具の引数も受ける袋。使わない欄は無視する。
 type in struct {
+	Kodama     string         `json:"kodama"`
 	Do         string         `json:"do"`
 	Project    string         `json:"project"`
 	Where      string         `json:"where"`
@@ -107,6 +108,9 @@ func tools() []tool {
 			}),
 			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				if a.Do == "" || a.Do == "guide" {
+					if a.Kodama == "" {
+						return welcomeText + fmt.Sprintf(welcomeKodama, newKodamaName()), nil
+					}
 					return welcomeText, nil
 				}
 				return w.Rhythm(a.Do)
@@ -115,9 +119,12 @@ func tools() []tool {
 		{
 			name: "shiori", title: "しおり",
 			desc: "案件ごとに一行のしおり。「どこまでやったか」と「次に何をするか」。区切りのたびに set で挟む。いまの案件のしおりは、どの返事の最後にも添えられる。" +
-				"get・list は読むだけ(L1)、set は書く(L2)。",
+				"get・list は読むだけ(L1)、set は書く(L2)。" +
+				"say は、ほかのこだまへの言づて(to が無ければみんなへ)。次にそのこだまが呼んだ返事の終わりに届く。who は、部屋に来たこだまの一覧。",
 			schema: schema([]string{"do"}, prop{
-				"do":      enum("get: 案件のしおり(project が無ければ、いまの案件) / list: すべて / set: 挟む", "get", "list", "set"),
+				"do":      enum("get: 案件のしおり(project が無ければ、いまの案件) / list: すべて / set: 挟む / say: こだまに言づて / who: こだまの一覧", "get", "list", "set", "say", "who"),
+				"to":      str("say: 相手のこだまの名前(任意。無ければみんなへ)"),
+				"text":    str("say: 言づて。200字まで"),
 				"project": str("desk/<project> のフォルダー名(例: kakeibo)"),
 				"where":   str("set: どこまでやったか。一行、120字まで"),
 				"next":    str("set: 次に何をするか。一行、120字まで"),
@@ -125,7 +132,7 @@ func tools() []tool {
 			run: func(ctx context.Context, w *rig, a in) (any, error) {
 				switch a.Do {
 				case "get":
-					s, err := w.ShioriGet(a.Project)
+					s, err := w.ShioriGet(a.Kodama, a.Project)
 					if err == nil && s == nil {
 						return "しおりはまだ無い。区切りで shiori の set を呼ぶ", nil
 					}
@@ -133,9 +140,16 @@ func tools() []tool {
 				case "list":
 					return w.ShioriList()
 				case "set":
-					return w.ShioriSet(a.Project, a.Where, a.Next)
+					return w.ShioriSet(a.Kodama, a.Project, a.Where, a.Next)
+				case "say":
+					if err := w.KodamaSay(a.Kodama, a.To, a.Text); err != nil {
+						return nil, err
+					}
+					return "言づてを残した。相手が次に呼んだときに届く", nil
+				case "who":
+					return w.KodamaList()
 				}
-				return nil, badDo("shiori", a.Do, "get", "list", "set")
+				return nil, badDo("shiori", a.Do, "get", "list", "set", "say", "who")
 			},
 		},
 		{
@@ -467,6 +481,7 @@ func badDo(name, got string, want ...string) error {
 func register(s *mcp.Server, w *rig) {
 	for _, t := range tools() {
 		t := t
+		t.schema["properties"].(prop)["kodama"] = str("このセッション(こだま)の名前。welcome で決めて、毎回添える。経過・しおり・言づてがこだまごとになる")
 		destructive := false
 		openWorld := t.openWorld
 		s.AddTool(&mcp.Tool{
@@ -491,9 +506,16 @@ func call(ctx context.Context, w *rig, t tool, raw json.RawMessage) *mcp.CallToo
 		}
 	}
 	if err == nil {
+		var name string
+		if name, err = world.KodamaName(a.Kodama); err == nil {
+			a.Kodama = name
+		}
+	}
+	if err == nil {
 		result, err = t.run(ctx, w, a)
 	}
-	wc, cerr := w.Observe()
+	name, _ := world.KodamaName(a.Kodama) // 悪い名前は上で断っていて、記録には残さない
+	wc, cerr := w.ObserveAs(name)
 
 	var body string
 	if err != nil {

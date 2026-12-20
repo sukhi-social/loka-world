@@ -42,13 +42,13 @@ func TestVisitElapsed(t *testing.T) {
 
 func TestShioriIsAtTheEnd(t *testing.T) {
 	w, c := newWorld(t)
-	if _, err := w.ShioriSet("kakeibo", "11月の表を作った", "12月の分を入れる"); err != nil {
+	if _, err := w.ShioriSet("", "kakeibo", "11月の表を作った", "12月の分を入れる"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.ShioriSet("kakeibo", "一行目\n二行目", "x"); err == nil {
+	if _, err := w.ShioriSet("", "kakeibo", "一行目\n二行目", "x"); err == nil {
 		t.Fatal("multi-line shiori should be refused")
 	}
-	if _, err := w.ShioriSet("../etc", "a", "b"); err == nil {
+	if _, err := w.ShioriSet("", "../etc", "a", "b"); err == nil {
 		t.Fatal("bad project should be refused")
 	}
 	c.Advance(2 * time.Hour)
@@ -173,7 +173,7 @@ func TestBodyHintAndStale(t *testing.T) {
 
 func TestTidyOnlySuggests(t *testing.T) {
 	w, c := newWorld(t)
-	w.ShioriSet("old", "途中", "続き")
+	w.ShioriSet("", "old", "途中", "続き")
 	w.NoteAdd("よくわからない話", "うわさ", "わからない", "")
 	w.TaskAdd("いつかやる", "")
 	r, _ := w.Tidy()

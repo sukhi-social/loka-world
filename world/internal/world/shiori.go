@@ -22,6 +22,7 @@ type Shiori struct {
 	Where   string    `json:"where"`
 	Next    string    `json:"next"`
 	At      time.Time `json:"at"`
+	By      string    `json:"by,omitempty"` // 挟んだこだま
 }
 
 type shioriFile struct {
@@ -36,10 +37,11 @@ type ShioriView struct {
 	Next    string `json:"next"`
 	At      string `json:"at"`
 	Ago     string `json:"ago"`
+	By      string `json:"by,omitempty"`
 }
 
 func (w *World) view(s *Shiori) ShioriView {
-	return ShioriView{Project: s.Project, Where: s.Where, Next: s.Next, At: w.local(s.At), Ago: clock.Humanize(w.now().Sub(s.At)) + "前"}
+	return ShioriView{Project: s.Project, Where: s.Where, Next: s.Next, At: w.local(s.At), By: s.By, Ago: clock.Humanize(w.now().Sub(s.At)) + "前"}
 }
 
 func (w *World) loadShiori() (shioriFile, error) {
@@ -76,7 +78,7 @@ func ProjectName(p string) (string, error) {
 }
 
 // ShioriSet は、しおりを挟む。挟んだ案件が「いまの案件」になる。
-func (w *World) ShioriSet(project, where, next string) (ShioriView, error) {
+func (w *World) ShioriSet(kodama, project, where, next string) (ShioriView, error) {
 	project, err := ProjectName(project)
 	if err != nil {
 		return ShioriView{}, err
@@ -93,17 +95,31 @@ func (w *World) ShioriSet(project, where, next string) (ShioriView, error) {
 	if err != nil {
 		return ShioriView{}, err
 	}
-	s := &Shiori{Project: project, Where: where, Next: next, At: w.now()}
+	s := &Shiori{Project: project, Where: where, Next: next, At: w.now(), By: kodama}
 	f.Projects[project] = s
 	f.Current = project
 	if err := w.writeJSON("shiori.json", f, true); err != nil {
 		return ShioriView{}, err
 	}
+	if kodama != "" {
+		all, err := w.loadKodama()
+		if err != nil {
+			return ShioriView{}, err
+		}
+		k, err := w.joinLocked(all, kodama)
+		if err != nil {
+			return ShioriView{}, err
+		}
+		k.Current = project
+		if err := w.writeJSON(kodamaFile, all, false); err != nil {
+			return ShioriView{}, err
+		}
+	}
 	return w.view(s), nil
 }
 
 // ShioriGet は、案件のしおり。project が空なら、いまの案件。
-func (w *World) ShioriGet(project string) (*ShioriView, error) {
+func (w *World) ShioriGet(kodama, project string) (*ShioriView, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	f, err := w.loadShiori()
@@ -111,7 +127,7 @@ func (w *World) ShioriGet(project string) (*ShioriView, error) {
 		return nil, err
 	}
 	if project == "" {
-		project = f.Current
+		project = w.kodamaCurrentLocked(kodama, f.Current)
 	} else if project, err = ProjectName(project); err != nil {
 		return nil, err
 	}

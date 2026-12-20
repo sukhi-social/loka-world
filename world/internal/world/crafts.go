@@ -273,7 +273,7 @@ func (w *World) CraftTrials() ([]string, error) {
 }
 
 // unseenPromotionsLocked は、住人にまだ知らせていない「上がった」を返す。w.mu を持って呼ぶ。
-func (w *World) unseenPromotionsLocked() ([]string, error) {
+func (w *World) unseenPromotionsLocked(own *int) ([]string, error) {
 	evs, err := readJSONL[craftEvent](w, "crafts.jsonl")
 	if err != nil {
 		return nil, err
@@ -282,16 +282,21 @@ func (w *World) unseenPromotionsLocked() ([]string, error) {
 	if err := w.readJSON("crafts_seen.json", &s); err != nil {
 		return nil, err
 	}
-	if s.Seen > len(evs) {
-		s.Seen = 0
+	from := s.Seen
+	if own != nil {
+		from = *own
+		*own = len(evs)
+	}
+	if from > len(evs) {
+		from = 0
 	}
 	var names []string
-	for _, e := range evs[s.Seen:] {
+	for _, e := range evs[from:] {
 		if e.Kind == "promoted" {
 			names = append(names, e.Name)
 		}
 	}
-	if len(evs) == s.Seen {
+	if len(evs) == from {
 		return nil, nil
 	}
 	return names, w.writeJSON("crafts_seen.json", craftsSeen{Seen: len(evs)}, false)

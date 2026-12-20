@@ -1,5 +1,24 @@
 package main
 
+import (
+	"crypto/rand"
+	"encoding/hex"
+)
+
+// newKodamaName は、まだ名乗っていないこだまへの名前の案。
+func newKodamaName() string {
+	b := make([]byte, 2)
+	_, _ = rand.Read(b)
+	return "kodama-" + hex.EncodeToString(b)
+}
+
+const welcomeKodama = `
+
+この部屋は、いくつものセッション(こだま)が同時に使えます。
+このこだまの名前の案: %s(claude-…、gemini-… のように自分で決めても大丈夫)。
+これからどの道具にも kodama を添えてください。部屋と記憶はみんなのもので、経過・いまのしおり・知らせはこだまごとになります。
+サブエージェントは、それぞれ別の名前を使います。言づては shiori の say、顔ぶれは who。`
+
 const welcomeText = `ここは、シロの部屋。loka ── 「世界」という意味の、古い言葉。
 作業をする場所です。速さより、健やかさ。急がなくていい。
 

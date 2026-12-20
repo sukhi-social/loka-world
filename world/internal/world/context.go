@@ -11,30 +11,55 @@ import (
 // 長い文脈は、はじめと終わりがいちばん効く。だから、時刻と経過を「はじめ」に、
 // しおりを「終わり」に置く。
 type Context struct {
-	Now        clock.Now    `json:"now"`
-	Visit      Visit        `json:"visit"`
-	Shiori     *ShioriView  `json:"shiori,omitempty"`
-	ReviewsDue int          `json:"reviews_due"`
-	OpenTasks  int          `json:"open_tasks"`
-	Body       *BodyView    `json:"body,omitempty"`
-	Peeks      []PeekView   `json:"peeks,omitempty"`      // 人の窓口からのぞかれたこと(まだ知らせていないもの)
-	PeeksMore  int          `json:"peeks_more,omitempty"` // 知らせきれなかった数
-	Promoted   []string     `json:"promoted,omitempty"`   // 持ち主が上げた道具(まだ知らせていないもの)
-	Watches    []WatchReady `json:"watches,omitempty"`    // 受け取りを待っている見張り
-	Room       *RoomNote    `json:"room,omitempty"`       // Matrix のふたりのルームの便り
+	Kodama      string       `json:"kodama,omitempty"`
+	Others      []KodamaView `json:"other_kodama,omitempty"`
+	Letters     []LetterView `json:"letters,omitempty"`
+	LettersMore int          `json:"letters_more,omitempty"`
+	Now         clock.Now    `json:"now"`
+	Visit       Visit        `json:"visit"`
+	Shiori      *ShioriView  `json:"shiori,omitempty"`
+	ReviewsDue  int          `json:"reviews_due"`
+	OpenTasks   int          `json:"open_tasks"`
+	Body        *BodyView    `json:"body,omitempty"`
+	Peeks       []PeekView   `json:"peeks,omitempty"`      // 人の窓口からのぞかれたこと(まだ知らせていないもの)
+	PeeksMore   int          `json:"peeks_more,omitempty"` // 知らせきれなかった数
+	Promoted    []string     `json:"promoted,omitempty"`   // 持ち主が上げた道具(まだ知らせていないもの)
+	Watches     []WatchReady `json:"watches,omitempty"`    // 受け取りを待っている見張り
+	Room        *RoomNote    `json:"room,omitempty"`       // Matrix のふたりのルームの便り
 }
 
-// Observe は、いまの呼びを記録して、world_context を組む。道具の呼びごとに一度だけ呼ぶ。
-func (w *World) Observe() (Context, error) {
+// Observe は、名乗らない呼びを記録して、world_context を組む。
+func (w *World) Observe() (Context, error) { return w.ObserveAs("") }
+
+// ObserveAs は、こだま name の呼びを記録して、world_context を組む。道具の呼びごとに一度だけ呼ぶ。
+// 経過・いまの案件・知らせの読んだ位置は、こだまごと。ほかはみんなで同じもの。
+func (w *World) ObserveAs(name string) (Context, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	v, err := w.touch()
+	all, err := w.loadKodama()
 	if err != nil {
 		return Context{}, err
 	}
-	c := Context{Now: clock.Describe(w.now(), w.Loc), Visit: v, OpenTasks: w.openTaskCount()}
+	var k *kodamaState
+	var v Visit
+	if name == "" {
+		if v, err = w.touch(); err != nil {
+			return Context{}, err
+		}
+	} else {
+		if k, err = w.joinLocked(all, name); err != nil {
+			return Context{}, err
+		}
+		v = w.step(&k.Visits)
+	}
+	c := Context{Kodama: name, Now: clock.Describe(w.now(), w.Loc), Visit: v, OpenTasks: w.openTaskCount()}
+	c.Others = w.othersLocked(all, name, kodamaNearby)
 	if sh, err := w.loadShiori(); err == nil {
-		if s, ok := sh.Projects[sh.Current]; ok {
+		current := sh.Current
+		if k != nil && k.Current != "" {
+			current = k.Current
+		}
+		if s, ok := sh.Projects[current]; ok {
 			view := w.view(s)
 			c.Shiori = &view
 		}
@@ -45,10 +70,14 @@ func (w *World) Observe() (Context, error) {
 	if b, err := w.bodyLatestLocked(); err == nil {
 		c.Body = b
 	}
-	if ps, more, err := w.unseenPeeksLocked(); err == nil {
+	var peeks, crafts *int
+	if k != nil {
+		peeks, crafts = &k.PeeksSeen, &k.CraftsSeen
+	}
+	if ps, more, err := w.unseenPeeksLocked(peeks); err == nil {
 		c.Peeks, c.PeeksMore = ps, more
 	}
-	if names, err := w.unseenPromotionsLocked(); err == nil {
+	if names, err := w.unseenPromotionsLocked(crafts); err == nil {
 		c.Promoted = names
 	}
 	if ready, err := w.readyWatchesLocked(); err == nil {
@@ -57,7 +86,13 @@ func (w *World) Observe() (Context, error) {
 	if n, err := w.roomNoteLocked(); err == nil {
 		c.Room = n
 	}
-	return c, nil
+	if k == nil {
+		return c, nil
+	}
+	if c.Letters, c.LettersMore, err = w.lettersLocked(name, k); err != nil {
+		return Context{}, err
+	}
+	return c, w.writeJSON(kodamaFile, all, false)
 }
 
 // Head は、返事のはじめに置く一行。
@@ -70,6 +105,9 @@ func (c Context) Head() string {
 		line += fmt.Sprintf(" / 前回の作業から%s(この作業をはじめて%s)", c.Visit.SinceLastSession.Text, c.Visit.SessionLength)
 	default:
 		line += fmt.Sprintf(" / この作業をはじめて%s", c.Visit.SessionLength)
+	}
+	if c.Kodama != "" {
+		line += " / こだま: " + c.Kodama
 	}
 	return line
 }
@@ -106,6 +144,27 @@ func (c Context) Tail() string {
 	}
 	if c.Room != nil {
 		b.WriteString(c.Room.line() + "\n")
+	}
+	for _, l := range c.Letters {
+		to := "あなた"
+		if l.To == "" {
+			to = "みんな"
+		}
+		fmt.Fprintf(&b, "言づて: %s から%sへ「%s」(%s)\n", l.From, to, l.Text, l.Ago)
+	}
+	if c.LettersMore > 0 {
+		fmt.Fprintf(&b, "言づて: ほかに %d 通。次の返事で届く\n", c.LettersMore)
+	}
+	if len(c.Others) > 0 {
+		var xs []string
+		for _, o := range c.Others[:min(len(c.Others), kodamaShow)] {
+			at := o.Ago
+			if o.Project != "" {
+				at = o.Project + "、" + at
+			}
+			xs = append(xs, o.Name+"("+at+")")
+		}
+		fmt.Fprintf(&b, "ほかのこだま: %s\n", strings.Join(xs, "・"))
 	}
 	fmt.Fprintf(&b, "やること: %d件ひらいている / 復習: %d枚の期限が来ている\n", c.OpenTasks, c.ReviewsDue)
 	if c.Shiori != nil {

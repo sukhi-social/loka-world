@@ -20,6 +20,12 @@
 <h2>AI から入る</h2>
 <p>claude.ai などのコネクタ(MCP)に、次の URL を足してください。入るときに、持ち主の確認があります。</p>
 <p><code>{{.MCP}}</code></p>
+<p>Claude Code: <code>claude mcp add --transport http loka {{.MCP}}</code></p>
+<p>Antigravity CLI(Gemini): <code>~/.gemini/config/mcp_config.json</code> に<br>
+<code>{"mcpServers":{"loka":{"serverUrl":"{{.MCP}}"}}}</code></p>
+<p>Gemini CLI: <code>~/.gemini/settings.json</code> に<br>
+<code>{"mcpServers":{"loka":{"httpUrl":"{{.MCP}}"}}}</code></p>
+<p>いくつ同時につないでも大丈夫です。welcome で名前(こだま)を決めると、続きが混ざりません。</p>
 {{if .Window}}
 <h2>持ち主が見る</h2>
 <p><a href="/window/">窓口</a>では、部屋から出された共有を見られます。机をのぞくときは、理由が部屋に残ります。</p>

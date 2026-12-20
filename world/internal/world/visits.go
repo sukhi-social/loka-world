@@ -21,11 +21,17 @@ type Visit struct {
 }
 
 func (w *World) touch() (Visit, error) {
-	now := w.now()
 	var v visits
 	if err := w.readJSON("visits.json", &v); err != nil {
 		return Visit{}, err
 	}
+	out := w.step(&v)
+	return out, w.writeJSON("visits.json", v, false)
+}
+
+// step は、v にいまの呼びを足して、経過を返す。
+func (w *World) step(v *visits) Visit {
+	now := w.now()
 	out := Visit{}
 	switch {
 	case v.LastCallAt.IsZero():
@@ -41,5 +47,5 @@ func (w *World) touch() (Visit, error) {
 		out.SinceLastSession = &e
 	}
 	out.SessionLength = clock.Humanize(now.Sub(v.SessionStartedAt))
-	return out, w.writeJSON("visits.json", v, false)
+	return out
 }
