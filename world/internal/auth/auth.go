@@ -64,6 +64,11 @@ type MacMinter interface {
 	MintCode(challenge string, hours float64, account string) (string, error)
 }
 
+// WindowSigner は、持ち主だと確かめたブラウザを、窓口に入れる。
+type WindowSigner interface {
+	SignIn(w http.ResponseWriter, r *http.Request)
+}
+
 // Config は、入口の設定。
 type Config struct {
 	Issuer      string   // 外から見えるこの部屋の URL(末尾の / なし)。例: https://loka.f3liz.casa
@@ -73,6 +78,7 @@ type Config struct {
 	Allowed     []string // 入ってよい sukhi アカウント(空なら持ち主だけ)
 	Upstream    Upstream // nil なら、sukhi でのログインは出さない
 	Mac         MacMinter
+	Window      WindowSigner // nil なら、窓口への sukhi ログインは出さない
 	Now         func() time.Time
 }
 

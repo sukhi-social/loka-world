@@ -39,6 +39,7 @@ func (s *Server) Mount(mux *http.ServeMux, mcp http.Handler) {
 	mux.HandleFunc("/oauth/token", s.handleToken)
 	mux.HandleFunc("/oauth/sukhi/start", s.handleSukhiStart)
 	mux.HandleFunc("/oauth/sukhi/mac", s.handleSukhiMac)
+	mux.HandleFunc(WindowStartPath, s.handleSukhiWindow)
 	mux.HandleFunc("/oauth/sukhi/callback", s.handleSukhiCallback)
 	guard := mcpauth.RequireBearerToken(s.Verify, &mcpauth.RequireBearerTokenOptions{
 		ResourceMetadataURL: s.cfg.Issuer + "/.well-known/oauth-protected-resource/mcp",
@@ -271,6 +272,17 @@ func (s *Server) handleSukhiStart(w http.ResponseWriter, r *http.Request) {
 	s.toUpstream(w, r, upstreamState{Purpose: "client", Req: tok})
 }
 
+// WindowStartPath は、窓口へ sukhi で入るときの始まりの道。
+const WindowStartPath = "/oauth/sukhi/window"
+
+func (s *Server) handleSukhiWindow(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Upstream == nil || s.cfg.Window == nil {
+		s.page(w, 404, consentView{Error: "窓口は、この部屋では開いていない"})
+		return
+	}
+	s.toUpstream(w, r, upstreamState{Purpose: "window"})
+}
+
 // MaxMacHours は、Mac の扉を開けておける長さの上限(時間)。
 const MaxMacHours = 12
 
@@ -341,6 +353,13 @@ func (s *Server) handleSukhiCallback(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.Redirect(w, r, "http://127.0.0.1:"+strconv.Itoa(st.Port)+"/callback?code="+url.QueryEscape(code), http.StatusFound)
+	case "window":
+		if account != s.cfg.Owner || s.cfg.Window == nil {
+			s.page(w, 403, consentView{Error: "窓口は、持ち主のアカウントだけ"})
+			return
+		}
+		log.Printf("入口: %s が窓口に入った", account)
+		s.cfg.Window.SignIn(w, r)
 	default:
 		s.page(w, 400, consentView{Error: "知らない往復"})
 	}

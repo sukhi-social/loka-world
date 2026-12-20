@@ -27,6 +27,7 @@
 {{if .Message}}<p class="note">{{.Message}}</p>{{end}}
 
 {{if not .SignedIn}}
+  {{if .Sukhi}}<div class="card"><p><a href="{{.Sukhi}}">sukhi でログイン</a></p><p class="muted">持ち主のアカウントだけ入れる。</p></div>{{end}}
   <div class="card">
     <form method="post" action="login">
       <label>持ち主の合鍵<input type="password" name="key" autocomplete="current-password"></label>

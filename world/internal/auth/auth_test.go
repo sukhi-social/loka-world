@@ -315,3 +315,24 @@ func TestMetadata(t *testing.T) {
 		t.Fatalf("401 に案内が要る: %v", res.Header)
 	}
 }
+
+type fakeWindow struct{ signed int }
+
+func (f *fakeWindow) SignIn(http.ResponseWriter, *http.Request) { f.signed++ }
+
+func TestSukhiWindow(t *testing.T) {
+	for _, tc := range []struct {
+		account      string
+		status, want int
+	}{{"kuro43_", 200, 1}, {"someone_else", 403, 0}} {
+		r := newRig(t, fakeUpstream{account: tc.account}, &fakeMac{})
+		win := &fakeWindow{}
+		r.s.cfg.Window = win
+		res, _ := r.httpc.Get(r.srv.URL + WindowStartPath)
+		up, _ := url.Parse(res.Header.Get("Location"))
+		res, _ = r.httpc.Get(r.srv.URL + "/oauth/sukhi/callback?" + url.Values{"code": {"c"}, "state": {up.Query().Get("state")}}.Encode())
+		if res.StatusCode != tc.status || win.signed != tc.want {
+			t.Fatalf("%s: %d signed=%d", tc.account, res.StatusCode, win.signed)
+		}
+	}
+}
