@@ -11,7 +11,7 @@
 # 版はコミットで固定する。上げるときは、この二行を変える。
 FROM alpine:3.22 AS pagehost
 ARG COTTA=21668970b87c2759d00700e67477f7b994fde7a5
-ARG SARALIB=5309ccc49195565ba1776070074557de73655049
+ARG SARALIB=f652ab0767bbeff55a49195f14151f4b2addda02
 RUN apk add --no-cache ocaml dune gcc musl-dev git
 RUN for r in cotta:$COTTA saralib-std:$SARALIB; do \
       git init -q /dep/${r%:*} \
