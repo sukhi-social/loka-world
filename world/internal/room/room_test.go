@@ -65,3 +65,34 @@ func TestMove(t *testing.T) {
 		t.Fatalf("%q %v", text, err)
 	}
 }
+
+func TestAppendAndChanged(t *testing.T) {
+	b, _ := Open(t.TempDir())
+	if err := b.Append("desk/ひろば/board.md", "一\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Append("desk/ひろば/board.md", "二\n"); err != nil {
+		t.Fatal(err)
+	}
+	text, _, _ := b.Read("desk/ひろば/board.md")
+	if text != "一\n二\n" {
+		t.Fatalf("append: %q", text)
+	}
+	if err := b.Append("shared_drive/x.md", "x"); err == nil {
+		t.Error("shared_drive へは足せない")
+	}
+	if err := b.Append("desk/ひろば/board.md", strings.Repeat("あ", MaxAppend)); err == nil {
+		t.Error("大きすぎは断る")
+	}
+	before := time.Now().Add(-time.Minute)
+	cs, err := b.Changed("desk/ひろば", before, 0)
+	if err != nil || len(cs) != 1 || cs[0].Path != "desk/ひろば/board.md" {
+		t.Fatalf("changed: %v %v", cs, err)
+	}
+	if cs, _ := b.Changed("desk/ひろば", time.Now().Add(time.Minute), 0); len(cs) != 0 {
+		t.Fatalf("後の時刻なら空: %v", cs)
+	}
+	if cs, err := b.Changed("desk/まだ無い", before, 0); err != nil || len(cs) != 0 {
+		t.Fatalf("無い道は空: %v %v", cs, err)
+	}
+}

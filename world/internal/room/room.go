@@ -312,3 +312,89 @@ func (b *Box) IsDir(p string) (bool, error) {
 	}
 	return info.IsDir(), nil
 }
+
+// MaxAppend は、追記で育てていい、ファイルの大きさ。読む上限(ReadLimit)に収まるようにする。
+const MaxAppend = 48 * 1024
+
+// Append は、p の終わりに text を足す(無ければ作る)。前のものは消えないので、.trash へは移さない。
+// 何人もが同じ場所へ書くので、書き直しではなく足すだけにしてある。大きくなりすぎたら断る。
+func (b *Box) Append(p, text string) error {
+	rel, err := cleanWritable(p)
+	if err != nil {
+		return err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if d := path.Dir(rel); d != "." {
+		if err := b.root.MkdirAll(d, 0o700); err != nil {
+			return err
+		}
+	}
+	f, err := b.root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("%q はフォルダー。中のファイルの道を書く", p)
+	}
+	if info.Size()+int64(len(text)) > MaxAppend {
+		return fmt.Errorf("%q は %d KiB に近い。いっぱいなので、library/ へ move して、あたらしく始める", p, MaxAppend/1024)
+	}
+	_, err = f.WriteString(text)
+	return err
+}
+
+// Change は、since より後に書き換わったファイル。
+type Change struct {
+	Path string    `json:"path"`
+	At   time.Time `json:"at"`
+	Size int64     `json:"size"`
+}
+
+// Changed は、p の下で since より後に書き換わったファイルを、新しい順に最大 limit 件返す。
+func (b *Box) Changed(p string, since time.Time, limit int) ([]Change, error) {
+	rel, err := clean(p)
+	if err != nil {
+		return nil, err
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	start := rel
+	if start == "" {
+		start = "."
+	}
+	var out []Change
+	err = fs.WalkDir(b.root.FS(), start, func(fp string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Name() == ".trash" {
+			return fs.SkipDir
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		if info.ModTime().After(since) {
+			out = append(out, Change{Path: fp, At: info.ModTime(), Size: info.Size()})
+		}
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At.After(out[j].At) })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, err
+}
