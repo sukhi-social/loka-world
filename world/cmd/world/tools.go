@@ -236,12 +236,12 @@ func tools() []tool {
 		{
 			name: "desk", title: "机と書庫",
 			desc: "部屋のファイル。道は desk/・library/・achievements/・shared_drive/ のどれかから始める。案件は desk/<project>/、案件をまたぐ参考は library/、できあがったら achievements/。" +
-				"write は前のものを .trash/ へ移してから置く(消さない)。shared_drive/ へ置くのは「出す」ことなので、ここからは書けない(share の二段の門を通す)。tree・read は読むだけ(L1)、write・move は書く(L2)。",
+				"write は前のものを .trash/ へ移してから置く(消さない)。append は終わりに足すだけ(何人もが書く「ひろば」用。48KiB まで)。shared_drive/ へ置くのは「出す」ことなので、ここからは書けない(share の二段の門を通す)。tree・read は読むだけ(L1)、write・move は書く(L2)。",
 			schema: schema([]string{"do"}, prop{
-				"do":    enum("tree / read / write / move", "tree", "read", "write", "move"),
+				"do":    enum("tree / read / write / append / move", "tree", "read", "write", "append", "move"),
 				"path":  str("道(例: desk/kakeibo/plan.md)。tree では空なら部屋全体"),
 				"depth": num("tree: 何段まで(既定 2)"),
-				"text":  str("write: 置く中身"),
+				"text":  str("write: 置く中身 / append: 足す中身"),
 				"to":    str("move: 行き先の道"),
 			}),
 			run: func(ctx context.Context, w *rig, a in) (any, error) {
@@ -274,13 +274,18 @@ func tools() []tool {
 						out["previous_to_trash"] = prev
 					}
 					return out, nil
+				case "append":
+					if err := w.Room.Append(a.Path, a.Text); err != nil {
+						return nil, err
+					}
+					return map[string]any{"appended": a.Path}, nil
 				case "move":
 					if err := w.Room.Move(a.Path, a.To); err != nil {
 						return nil, err
 					}
 					return map[string]any{"moved": a.Path, "to": a.To}, nil
 				}
-				return nil, badDo("desk", a.Do, "tree", "read", "write", "move")
+				return nil, badDo("desk", a.Do, "tree", "read", "write", "append", "move")
 			},
 		},
 		{

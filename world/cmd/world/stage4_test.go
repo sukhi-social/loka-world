@@ -73,3 +73,24 @@ func TestMacToolNeedsTheDoor(t *testing.T) {
 		t.Fatalf("wait mac: %s", text(res))
 	}
 }
+
+func TestHirobaChanges(t *testing.T) {
+	cs, _ := sessionWith(t, &okChecker{}, nil)
+	since := time.Now().Add(-time.Minute).Format(time.RFC3339)
+	wait := func() map[string]any {
+		return resultOf(t, callTool(t, cs, "watch", map[string]any{"do": "wait", "probe": "changes",
+			"args": map[string]any{"since": since}, "until": `len(result) > 0`, "seconds": 1, "every": 5}).StructuredContent)
+	}
+	if w := wait(); w["satisfied"] == true {
+		t.Fatalf("まだ何も無い: %#v", w)
+	}
+	if res := callTool(t, cs, "desk", map[string]any{"do": "append", "path": "desk/ひろば/board.md", "text": "### 木霊より\nこんにちは\n"}); res.IsError {
+		t.Fatal(text(res))
+	}
+	if w := wait(); w["satisfied"] != true {
+		t.Fatalf("書かれたら届く: %#v", w)
+	}
+	if res := callTool(t, cs, "watch", map[string]any{"do": "wait", "probe": "changes", "until": "True"}); !res.IsError {
+		t.Fatal("since が無ければ断る")
+	}
+}

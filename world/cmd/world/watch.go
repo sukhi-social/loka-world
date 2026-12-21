@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"loka/world/internal/room"
 	"loka/world/internal/world"
 )
 
@@ -60,6 +61,23 @@ var probes = map[string]probe{
 				return map[string]any{"exists": false}, nil
 			}
 			return map[string]any{"exists": true, "text": text, "truncated": truncated}, nil
+		}},
+	"changes": {"path の下で since より後に書き換わったファイル(新しい順)。args.path(既定 desk/ひろば)・args.since(RFC3339、要る)・args.limit。[{path, at, size}]", 10,
+		func(_ context.Context, w *rig, args map[string]any) (any, error) {
+			p, _ := args["path"].(string)
+			if strings.TrimSpace(p) == "" {
+				p = "desk/ひろば"
+			}
+			s, _ := args["since"].(string)
+			since, err := time.Parse(time.RFC3339, strings.TrimSpace(s))
+			if err != nil {
+				return nil, errors.New("changes には args.since(RFC3339、例 2026-12-21T09:00:00+09:00)が要る。「いま」を返事の頭から写す")
+			}
+			cs, err := w.Room.Changed(p, since, intArg(args, "limit"))
+			if cs == nil {
+				cs = []room.Change{}
+			}
+			return cs, err
 		}},
 	"mac": {"Mac の扉の様子。{connected, minutes_left, host}", 30,
 		func(_ context.Context, w *rig, _ map[string]any) (any, error) {
